@@ -1,0 +1,103 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
+import { Habit } from '@/types';
+
+export function useHabits() {
+  const [habits, setHabits] = useState<Habit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchHabits = async () => {
+    try {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('habits')
+        .select('*')
+        .order('last_log_at', { ascending: true });
+
+      if (error) throw error;
+      setHabits(data || []);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addHabit = async (habit: Omit<Habit, 'id' | 'user_id' | 'created_at' | 'last_log_at'>) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      const { data, error } = await supabase
+        .from('habits')
+        .insert([{ ...habit, user_id: user.id }])
+        .select()
+        .single();
+
+      if (error) throw error;
+      setHabits(prev => [data, ...prev]);
+      return data;
+    } catch (e: any) {
+      setError(e.message);
+      throw e;
+    }
+  };
+
+  const logHabit = async (habitId: string, logData: { content?: string, learnings?: string, media_urls?: string[] }) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User not authenticated');
+
+      // 1. Create Log
+      const { error: logError } = await supabase
+        .from('logs')
+        .insert([{ 
+          habit_id: habitId, 
+          user_id: user.id,
+          ...logData 
+        }]);
+
+      if (logError) throw logError;
+
+      // Note: The database trigger will automatically update habits.last_log_at
+      // We just need to refresh the local state
+      await fetchHabits();
+    } catch (e: any) {
+      setError(e.message);
+      throw e;
+    }
+  };
+
+  const getLogs = async (habitId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('logs')
+        .select('*')
+        .eq('habit_id', habitId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return data;
+    } catch (e: any) {
+      setError(e.message);
+      return [];
+    }
+  };
+
+  useEffect(() => {
+    fetchHabits();
+  }, []);
+
+  return {
+    habits,
+    loading,
+    error,
+    refresh: fetchHabits,
+    addHabit,
+    logHabit,
+    getLogs
+  };
+}
