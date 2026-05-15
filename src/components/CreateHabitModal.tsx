@@ -115,7 +115,7 @@ export default function HabitModal({ isOpen, onClose, onSubmit, initialData, mod
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-3">
                   <label className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                    <Calendar size={14} className="text-blue-500" /> 目标天数
+                    <Calendar size={14} className="text-blue-500" /> 目标次数
                   </label>
                   <div className="relative">
                     <input
@@ -126,7 +126,7 @@ export default function HabitModal({ isOpen, onClose, onSubmit, initialData, mod
                       onChange={(e) => setGoalDays(parseInt(e.target.value))}
                       className="w-full bg-slate-800/50 text-white border border-slate-700/50 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 outline-none font-bold"
                     />
-                    <span className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-600 text-xs font-black">DAYS</span>
+                    <span className="absolute right-5 top-1/2 -translate-y-1/2 text-slate-600 text-[10px] font-black">次</span>
                   </div>
                 </div>
                 <div className="space-y-3">

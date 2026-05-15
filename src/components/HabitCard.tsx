@@ -89,11 +89,12 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
         <div className="mt-auto grid grid-cols-2 gap-4 mb-6">
           <div className="bg-slate-900/40 rounded-2xl p-3 border border-slate-700/30">
             <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest mb-1 flex items-center gap-1">
-              <CalendarDays size={10} /> 频率
+              <CalendarDays size={10} /> 最大间隔
             </p>
             <div className="flex items-baseline gap-1">
               <span className="text-lg font-black font-mono text-white">{habit.max_interval}</span>
-              <span className="text-[9px] font-bold text-slate-500 italic">DAYS</span>
+              <span className="text-slate-600 font-black">/</span>
+              <span className={cn("text-lg font-black font-mono", isUrgent ? "text-red-500" : "text-slate-400")}>{diffDays}</span>
             </div>
           </div>
           <div className={cn(
