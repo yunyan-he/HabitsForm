@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import HabitCard from '@/components/HabitCard';
 import CreateHabitModal from '@/components/CreateHabitModal';
-import { Plus, Loader2, UserCircle, Calendar, AlertCircle, Sparkles } from 'lucide-react';
+import { Plus, Loader2, UserCircle, Calendar, AlertCircle, Sparkles, LayoutGrid } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useHabits } from '@/hooks/useHabits';
 import { supabase } from '@/lib/supabase';
@@ -39,7 +39,7 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, [refresh]);
 
-  const [activeTab, setActiveTab] = useState<'today' | 'tomorrow' | 'rest'>('today');
+  const [activeTab, setActiveTab] = useState<'all' | 'today' | 'tomorrow' | 'rest'>('all');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -83,10 +83,12 @@ export default function Home() {
       }
     });
 
-    return { today, tomorrow, rest };
+    return { all: habits, today, tomorrow, rest };
   }, [habits]);
 
   // 默认根据习惯状态自动切换到有数据的 Tab
+  // 已根据用户需求禁用：默认始终显示“全部总览”
+  /*
   useEffect(() => {
     if (!loading && habits.length > 0) {
       if (categorizedHabits.today.length > 0) setActiveTab('today');
@@ -94,6 +96,7 @@ export default function Home() {
       else setActiveTab('rest');
     }
   }, [loading, habits.length, categorizedHabits.today.length, categorizedHabits.tomorrow.length]);
+  */
 
   const handleLogout = async () => {
     setIsLogoutModalOpen(true);
@@ -125,6 +128,7 @@ export default function Home() {
   };
 
   const tabs = [
+    { id: 'all', label: '全部总览', icon: LayoutGrid, color: 'text-sky-400', bg: 'bg-sky-400/10', count: habits.length },
     { id: 'today', label: '今日截止', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-500/10', count: categorizedHabits.today.length },
     { id: 'tomorrow', label: '明日预告', icon: Calendar, color: 'text-amber-500', bg: 'bg-amber-500/10', count: categorizedHabits.tomorrow.length },
     { id: 'rest', label: '平稳进行', icon: Sparkles, color: 'text-emerald-500', bg: 'bg-emerald-500/10', count: categorizedHabits.rest.length },
