@@ -20,7 +20,7 @@ export async function subscribeToPush() {
 
   const registrations = await navigator.serviceWorker.getRegistrations();
   if (registrations.length === 0) {
-    throw new Error('Service Worker 未就绪。推送功能需在生产环境 (npm run build) 下测试，或在 https 环境下运行。');
+    throw new Error('Service Worker 未就绪。请确保：\n1. 已运行 npm run build && npm run start\n2. 或者在 dev 模式下禁用了 disable: process.env.NODE_ENV === "development"\n3. 使用 HTTPS 或 localhost 访问');
   }
 
   const registration = await navigator.serviceWorker.ready;

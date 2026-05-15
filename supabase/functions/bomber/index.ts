@@ -17,13 +17,19 @@ webPush.setVapidDetails(
 
 serve(async (req) => {
   try {
-    const currentHour = new Date().getUTCHours() + 8; // 北京时间
-    if (currentHour < 8 && currentHour > 0) {
+    const url = new URL(req.url);
+    const force = url.searchParams.get("force") === "true";
+    
+    // 北京时间 (UTC+8)
+    const currentHour = (new Date().getUTCHours() + 8) % 24;
+    console.log(`[Bomber] Current hour (Beijing): ${currentHour}`);
+
+    if (!force && currentHour < 8 && currentHour > 0) {
+      console.log("[Bomber] Quiet hours, skipping.");
       return new Response("Not in bombing hours (08:00-24:00)", { status: 200 });
     }
 
     // 1. Fetch habits in "Bombing" state
-    // last_log_at + max_interval <= now
     const { data: habits, error: habitsError } = await supabase
       .from("habits")
       .select(`
@@ -36,11 +42,15 @@ serve(async (req) => {
 
     if (habitsError) throw habitsError;
 
+    const now = new Date();
     const bombingHabits = habits.filter(h => {
+      if (force) return true;
       const lastLog = new Date(h.last_log_at);
       const deadline = new Date(lastLog.getTime() + h.max_interval * 24 * 60 * 60 * 1000);
-      return deadline <= new Date();
+      return deadline <= now;
     });
+
+    console.log(`[Bomber] Found ${bombingHabits.length} habits in bombing state.`);
 
     if (bombingHabits.length === 0) {
       return new Response("No habits in bombing state", { status: 200 });
@@ -54,11 +64,19 @@ serve(async (req) => {
       .in("user_id", userIds);
 
     if (subsError) throw subsError;
+    console.log(`[Bomber] Found ${subs?.length || 0} subscriptions for affected users.`);
+
+    if (!subs || subs.length === 0) {
+      return new Response("No subscriptions found for users in bombing state", { status: 200 });
+    }
 
     // 3. Send Pushes
+    let successCount = 0;
+    let failCount = 0;
+
     const pushPromises = bombingHabits.flatMap(habit => {
       const userSubs = subs.filter(s => s.user_id === habit.user_id);
-      return userSubs.map(sub => {
+      return userSubs.map(async (sub) => {
         const payload = JSON.stringify({
           title: "🚨 生死线警告：该打卡了！",
           body: `你的习惯 [${habit.name}] 已达到最大间隔。如果不打卡，每小时都会轰炸你！`,
@@ -66,28 +84,40 @@ serve(async (req) => {
           requireInteraction: true
         });
 
-        return webPush.sendNotification(
-          {
-            endpoint: sub.endpoint,
-            keys: { p256dh: sub.p256dh, auth: sub.auth }
-          },
-          payload
-        ).catch(err => {
-          console.error(`Push failed for ${sub.endpoint}:`, err);
+        try {
+          await webPush.sendNotification(
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth }
+            },
+            payload
+          );
+          successCount++;
+        } catch (err: any) {
+          failCount++;
+          console.error(`[Bomber] Push failed for ${sub.endpoint}:`, err.message);
           if (err.statusCode === 410 || err.statusCode === 404) {
-            // Delete expired subscriptions
-            return supabase.from("subscriptions").delete().eq("id", sub.id);
+            console.log(`[Bomber] Subscription expired, deleting: ${sub.id}`);
+            await supabase.from("subscriptions").delete().eq("id", sub.id);
           }
-        });
+        }
       });
     });
 
     await Promise.all(pushPromises);
 
-    return new Response(JSON.stringify({ success: true, count: bombingHabits.length }), {
+    console.log(`[Bomber] Completed. Success: ${successCount}, Failed: ${failCount}`);
+
+    return new Response(JSON.stringify({ 
+      success: true, 
+      bombing_habits: bombingHabits.length,
+      notifications_sent: successCount,
+      notifications_failed: failCount
+    }), {
       headers: { "Content-Type": "application/json" },
     });
   } catch (err: any) {
+    console.error("[Bomber] Fatal error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });
   }
 });

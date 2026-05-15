@@ -1,14 +1,12 @@
+/// <reference lib="webworker" />
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import { Serwist } from "serwist";
 
-declare global {
-  interface ServiceWorkerGlobalScope extends SerwistGlobalConfig {
+declare const self: ServiceWorkerGlobalScope &
+  SerwistGlobalConfig & {
     __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
-  }
-}
-
-declare const self: ServiceWorkerGlobalScope;
+  };
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
@@ -18,7 +16,7 @@ const serwist = new Serwist({
   runtimeCaching: defaultCache,
 });
 
-self.addEventListener("push", (event) => {
+self.addEventListener("push", (event: PushEvent) => {
   const data = event.data?.json();
   if (!data) return;
 
@@ -37,14 +35,14 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(data.title, options));
 });
 
-self.addEventListener("notificationclick", (event) => {
+self.addEventListener("notificationclick", (event: NotificationEvent) => {
   event.notification.close();
   if (event.action === 'close') return;
 
   const urlToOpen = new URL(event.notification.data || '/', self.location.origin).href;
 
   event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients: readonly WindowClient[]) => {
       for (let i = 0; i < windowClients.length; i++) {
         const client = windowClients[i];
         if (client.url === urlToOpen && "focus" in client) {

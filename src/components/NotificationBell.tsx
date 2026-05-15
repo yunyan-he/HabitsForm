@@ -33,11 +33,23 @@ export default function NotificationBell() {
     <button 
       onClick={handleSubscribe}
       disabled={status === 'loading' || status === 'active'}
-      className={`p-2 rounded-full transition-all ${
-        status === 'active' ? 'text-emerald-500 bg-emerald-500/10' : 'text-slate-400 hover:bg-slate-800'
+      className={`p-2 rounded-full transition-all relative ${
+        status === 'active' ? 'text-emerald-500 bg-emerald-500/10 ring-2 ring-emerald-500/20' : 'text-slate-400 hover:bg-slate-800'
       }`}
     >
-      {status === 'loading' ? <Loader2 size={20} className="animate-spin" /> : <Bell size={20} />}
+      {status === 'loading' ? (
+        <Loader2 size={20} className="animate-spin" />
+      ) : (
+        <>
+          <Bell size={20} />
+          {status === 'active' && (
+            <>
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-emerald-500 rounded-full border border-slate-900" />
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-emerald-500 rounded-full border border-slate-900 animate-ping" />
+            </>
+          )}
+        </>
+      )}
     </button>
   );
 }
