@@ -51,3 +51,28 @@ export async function subscribeToPush() {
   
   return subscription;
 }
+
+export async function unsubscribeFromPush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return;
+  }
+
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = await registration.pushManager.getSubscription();
+
+  if (subscription) {
+    const endpoint = subscription.endpoint;
+    const success = await subscription.unsubscribe();
+    
+    if (success) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from('subscriptions')
+          .delete()
+          .match({ user_id: user.id, endpoint });
+      }
+    }
+    return success;
+  }
+  return false;
+}
