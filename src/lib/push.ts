@@ -18,10 +18,10 @@ export async function subscribeToPush() {
     throw new Error('浏览器不支持 Web Push');
   }
 
-  const registrations = await navigator.serviceWorker.getRegistrations();
-  if (registrations.length === 0) {
-    throw new Error('Service Worker 未就绪。请确保：\n1. 已运行 npm run build && npm run start\n2. 或者在 dev 模式下禁用了 disable: process.env.NODE_ENV === "development"\n3. 使用 HTTPS 或 localhost 访问');
-  }
+  // Ensure SW is registered
+  await navigator.serviceWorker.register('/sw.js').catch(err => {
+    console.error('Manual SW register failed:', err);
+  });
 
   const registration = await navigator.serviceWorker.ready;
   

@@ -11,23 +11,25 @@ export default function NotificationBell() {
   const [error, setError] = useState<{ title: string; message: string } | null>(null);
 
   useEffect(() => {
-    const checkPermission = async () => {
-      if (!('Notification' in window)) return;
+    const checkAndRegisterSW = async () => {
+      if (!('serviceWorker' in navigator)) return;
 
-      if (Notification.permission === 'granted') {
-        try {
-          const registration = await navigator.serviceWorker.ready;
+      try {
+        // Force register just in case auto-registration didn't work
+        const registration = await navigator.serviceWorker.register('/sw.js');
+        await navigator.serviceWorker.ready;
+
+        if (Notification.permission === 'granted') {
           const sub = await registration.pushManager.getSubscription();
           setStatus(sub ? 'active' : 'idle');
-        } catch (err) {
-          console.error('SW Check failed:', err);
-          setStatus('idle');
+        } else if (Notification.permission === 'denied') {
+          setStatus('denied');
         }
-      } else if (Notification.permission === 'denied') {
-        setStatus('denied');
+      } catch (err) {
+        console.error('Service Worker registration/check failed:', err);
       }
     };
-    checkPermission();
+    checkAndRegisterSW();
   }, []);
 
   const showFeedback = (msg: string) => {
