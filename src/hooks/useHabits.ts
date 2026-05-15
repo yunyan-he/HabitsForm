@@ -46,6 +46,39 @@ export function useHabits() {
     }
   }, []);
 
+  const updateHabit = useCallback(async (id: string, updates: Partial<Omit<Habit, 'id' | 'user_id' | 'created_at'>>) => {
+    try {
+      const { data, error } = await supabase
+        .from('habits')
+        .update(updates)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      setHabits(prev => prev.map(h => h.id === id ? data : h));
+      return data;
+    } catch (e: any) {
+      setError(e.message);
+      throw e;
+    }
+  }, []);
+
+  const deleteHabit = useCallback(async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('habits')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      setHabits(prev => prev.filter(h => h.id !== id));
+    } catch (e: any) {
+      setError(e.message);
+      throw e;
+    }
+  }, []);
+
   const logHabit = useCallback(async (habitId: string, logData: { content?: string, learnings?: string, media_urls?: string[] }) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -97,6 +130,8 @@ export function useHabits() {
     error,
     refresh: fetchHabits,
     addHabit,
+    updateHabit,
+    deleteHabit,
     logHabit,
     getLogs
   };

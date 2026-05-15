@@ -7,6 +7,7 @@ interface Habit {
   name: string;
   user_id: string;
   max_interval: number;
+  reminder_times: string[];
   last_log_at: string;
 }
 
@@ -19,7 +20,7 @@ interface Subscription {
 }
 
 serve(async (req: Request) => {
-  console.log("[Bomber] Triggered");
+  console.log("[Bomber] Triggered at:", new Date().toISOString());
   
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -39,70 +40,86 @@ serve(async (req: Request) => {
     const force = url.searchParams.get("force") === "true";
     
     // 北京时间 (UTC+8)
-    const currentHour = (new Date().getUTCHours() + 8) % 24;
-    console.log(`[Bomber] Current hour (Beijing): ${currentHour}`);
+    const now = new Date();
+    const beijingTime = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+    const currentHour = beijingTime.getUTCHours();
+    const currentMinute = beijingTime.getUTCMinutes();
+    const currentTimeStr = `${currentHour.toString().padStart(2, '0')}:${currentMinute.toString().padStart(2, '0')}`;
+    const currentHourStr = `${currentHour.toString().padStart(2, '0')}:00`;
 
-    if (!force && currentHour < 8 && currentHour > 0) {
-      console.log("[Bomber] Quiet hours, skipping.");
-      return new Response("Not in bombing hours (08:00-24:00)", { status: 200 });
-    }
+    console.log(`[Bomber] Beijing Time: ${currentTimeStr}`);
 
-    // 1. Fetch habits in "Bombing" state
+    // 1. 获取所有习惯
     const { data: habits, error: habitsError } = await supabase
       .from("habits")
-      .select(`
-        id, 
-        name, 
-        user_id, 
-        max_interval, 
-        last_log_at
-      `);
+      .select(`id, name, user_id, max_interval, reminder_times, last_log_at`);
 
     if (habitsError) throw habitsError;
-    if (!habits) throw new Error("No habits found");
+    if (!habits) return new Response("No habits found", { status: 200 });
 
-    const now = new Date();
-    const bombingHabits = (habits as Habit[]).filter((h: Habit) => {
-      if (force) return true;
+    const habitsToNotify: { habit: Habit; type: 'bomb' | 'reminder' }[] = [];
+
+    for (const h of (habits as Habit[])) {
       const lastLog = new Date(h.last_log_at);
-      const deadline = new Date(lastLog.getTime() + h.max_interval * 24 * 60 * 60 * 1000);
-      return deadline <= now;
-    });
+      const diffMs = now.getTime() - lastLog.getTime();
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-    console.log(`[Bomber] Found ${bombingHabits.length} habits in bombing state.`);
+      // 判定逻辑
+      if (diffDays >= h.max_interval) {
+        // 超过/达到间隔 -> 进入“轰炸模式”
+        // 只有在 08:00 - 24:00 之间轰炸
+        if (force || (currentHour >= 8 && currentHour < 24)) {
+          habitsToNotify.push({ habit: h, type: 'bomb' });
+        }
+      } else {
+        // 在间隔内 -> 进入“普通提醒模式”
+        // 检查当前小时是否匹配用户设置的提醒时间点
+        // 注意：这里假设 Cron 每小时运行一次，所以我们只匹配小时部分
+        const shouldRemind = h.reminder_times?.some(time => {
+          const [hStr] = time.split(':');
+          return parseInt(hStr) === currentHour;
+        });
 
-    if (bombingHabits.length === 0) {
-      return new Response("No habits in bombing state", { status: 200 });
+        if (shouldRemind) {
+          habitsToNotify.push({ habit: h, type: 'reminder' });
+        }
+      }
     }
 
-    // 2. Group by user and fetch subscriptions
-    const userIds = [...new Set(bombingHabits.map((h: Habit) => h.user_id))];
+    console.log(`[Bomber] Found ${habitsToNotify.length} notifications to send.`);
+
+    if (habitsToNotify.length === 0) {
+      return new Response("No notifications needed at this time", { status: 200 });
+    }
+
+    // 2. 分组发送通知
+    const userIds = [...new Set(habitsToNotify.map(n => n.habit.user_id))];
     const { data: subs, error: subsError } = await supabase
       .from("subscriptions")
       .select("*")
       .in("user_id", userIds);
 
     if (subsError) throw subsError;
-    console.log(`[Bomber] Found ${subs?.length || 0} subscriptions for affected users.`);
-
     if (!subs || subs.length === 0) {
-      return new Response("No subscriptions found for users in bombing state", { status: 200 });
+      return new Response("No subscriptions found", { status: 200 });
     }
 
-    // 3. Send Pushes
     let successCount = 0;
     let failCount = 0;
 
-    const pushPromises = bombingHabits.flatMap((habit: Habit) => {
-      const userSubs = (subs as Subscription[]).filter((s: Subscription) => s.user_id === habit.user_id);
-      return userSubs.map(async (sub: Subscription) => {
-        const payload = JSON.stringify({
-          title: "🚨 生死线警告：该打卡了！",
-          body: `你的习惯 [${habit.name}] 已达到最大间隔。如果不打卡，每小时都会轰炸你！`,
-          url: `/habit/${habit.id}`,
-          requireInteraction: true
-        });
+    const pushPromises = habitsToNotify.flatMap(({ habit, type }) => {
+      const userSubs = (subs as Subscription[]).filter(s => s.user_id === habit.user_id);
+      
+      const payload = JSON.stringify({
+        title: type === 'bomb' ? "🚨 生死线警告：该打卡了！" : "💡 习惯提醒",
+        body: type === 'bomb' 
+          ? `[${habit.name}] 已超过截止日期！如果不打卡，每小时都会轰炸你直到跨天。`
+          : `又是优秀的一天，别忘了完成你的习惯：[${habit.name}]`,
+        url: `/habit/${habit.id}`,
+        requireInteraction: type === 'bomb'
+      });
 
+      return userSubs.map(async (sub) => {
         try {
           await webPush.sendNotification(
             {
@@ -114,9 +131,7 @@ serve(async (req: Request) => {
           successCount++;
         } catch (err: any) {
           failCount++;
-          console.error(`[Bomber] Push failed for ${sub.endpoint}:`, err.message);
           if (err.statusCode === 410 || err.statusCode === 404) {
-            console.log(`[Bomber] Subscription expired, deleting: ${sub.id}`);
             await supabase.from("subscriptions").delete().eq("id", sub.id);
           }
         }
@@ -125,16 +140,12 @@ serve(async (req: Request) => {
 
     await Promise.all(pushPromises);
 
-    console.log(`[Bomber] Completed. Success: ${successCount}, Failed: ${failCount}`);
-
     return new Response(JSON.stringify({ 
       success: true, 
-      bombing_habits: bombingHabits.length,
       notifications_sent: successCount,
       notifications_failed: failCount
-    }), {
-      headers: { "Content-Type": "application/json" },
-    });
+    }), { headers: { "Content-Type": "application/json" } });
+
   } catch (err: any) {
     console.error("[Bomber] Fatal error:", err.message);
     return new Response(JSON.stringify({ error: err.message }), { status: 500 });

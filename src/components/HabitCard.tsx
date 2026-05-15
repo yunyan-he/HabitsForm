@@ -3,12 +3,11 @@
 import { Habit } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { Clock, Zap, ArrowRight } from 'lucide-react';
+import { Clock, Zap, ArrowRight, Settings2, CalendarDays } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 function cn(...inputs: ClassValue[]) {
@@ -18,12 +17,12 @@ function cn(...inputs: ClassValue[]) {
 interface HabitCardProps {
   habit: Habit;
   onLog?: (id: string) => void;
+  onEdit?: (habit: Habit) => void;
 }
 
-export default function HabitCard({ habit, onLog }: HabitCardProps) {
+export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
   const [mounted, setMounted] = useState(false);
   const router = useRouter();
-  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -32,20 +31,7 @@ export default function HabitCard({ habit, onLog }: HabitCardProps) {
   const lastLogDate = new Date(habit.last_log_at);
   const diffDays = Math.floor((Date.now() - lastLogDate.getTime()) / (1000 * 60 * 60 * 24));
   const isUrgent = diffDays >= habit.max_interval;
-
-  const handleLongPressStart = () => {
-    const timer = setTimeout(() => {
-      router.push(`/habit/${habit.id}`);
-    }, 600);
-    setLongPressTimer(timer);
-  };
-
-  const handleLongPressEnd = () => {
-    if (longPressTimer) {
-      clearTimeout(longPressTimer);
-      setLongPressTimer(null);
-    }
-  };
+  const isDueTomorrow = diffDays === habit.max_interval - 1;
 
   return (
     <motion.div
@@ -53,79 +39,97 @@ export default function HabitCard({ habit, onLog }: HabitCardProps) {
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
       whileTap={{ scale: 0.98 }}
-      onMouseDown={handleLongPressStart}
-      onMouseUp={handleLongPressEnd}
-      onTouchStart={handleLongPressStart}
-      onTouchEnd={handleLongPressEnd}
       onClick={() => onLog?.(habit.id)}
       className="relative group cursor-pointer"
     >
       <div className={cn(
-        "relative overflow-hidden rounded-[2rem] p-6 border transition-all duration-500 backdrop-blur-xl",
+        "relative overflow-hidden rounded-[2.5rem] p-7 border transition-all duration-500 backdrop-blur-xl flex flex-col h-full min-h-[220px]",
         isUrgent 
-          ? "bg-red-500/5 border-red-500/30 shadow-[0_20px_50px_rgba(239,68,68,0.15)]" 
-          : "bg-slate-800/40 border-slate-700/50 hover:border-emerald-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.3)]"
+          ? "bg-red-500/10 border-red-500/30 shadow-[0_20px_50px_rgba(239,68,68,0.2)]" 
+          : isDueTomorrow
+            ? "bg-amber-500/5 border-amber-500/30 shadow-[0_20px_50px_rgba(245,158,11,0.1)]"
+            : "bg-slate-800/40 border-slate-700/50 hover:border-emerald-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.3)]"
       )}>
-        {/* Header */}
-        <div className="flex justify-between items-start mb-8">
-          <div className="max-w-[75%]">
-            <h3 suppressHydrationWarning className="text-xl font-black mb-1 tracking-tight group-hover:text-emerald-400 transition-colors">
+        {/* Top Section */}
+        <div className="flex justify-between items-start mb-6">
+          <div className="flex-1 min-w-0">
+            <h3 suppressHydrationWarning className="text-2xl font-black mb-1.5 tracking-tight group-hover:text-emerald-400 transition-colors truncate">
               {habit.name}
             </h3>
-            <div className="flex items-center text-[10px] font-bold text-slate-500 space-x-1.5">
-              <Clock size={12} className="text-slate-600" />
-              <span suppressHydrationWarning>
+            <div className="flex items-center text-[10px] font-black text-slate-500 space-x-2 uppercase tracking-wider">
+              <Clock size={12} className={isUrgent ? "text-red-400" : "text-slate-600"} />
+              <span suppressHydrationWarning className={isUrgent ? "text-red-400" : ""}>
                 {mounted ? formatDistanceToNow(lastLogDate, { addSuffix: true, locale: zhCN }) : '...'}
               </span>
             </div>
           </div>
           
-          <Link 
-            href={`/habit/${habit.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all active:scale-90"
-          >
-            <Zap size={18} />
-          </Link>
+          <div className="flex gap-2 ml-4">
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                onEdit?.(habit);
+              }}
+              className="w-11 h-11 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-500 hover:text-white hover:border-slate-500 transition-all active:scale-90"
+            >
+              <Settings2 size={18} />
+            </button>
+            <button 
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(`/habit/${habit.id}`);
+              }}
+              className="w-11 h-11 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all active:scale-90"
+            >
+              <Zap size={18} />
+            </button>
+          </div>
         </div>
 
-        {/* Stats & Action Area */}
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <div className="space-y-0.5">
-              <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest">目标</p>
-              <div className="flex items-baseline gap-0.5">
-                <span className="text-xl font-black font-mono text-white">{habit.goal_days}</span>
-                <span className="text-[9px] font-bold text-slate-500 italic">D</span>
-              </div>
-            </div>
-            <div className="w-[1px] h-6 bg-slate-700/50" />
-            <div className="space-y-0.5">
-              <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest">已停</p>
-              <div className="flex items-baseline gap-0.5">
-                <span className={cn("text-xl font-black font-mono", isUrgent ? "text-red-500" : "text-emerald-400")}>
-                  {diffDays}
-                </span>
-                <span className="text-[9px] font-bold text-slate-500 italic">D</span>
-              </div>
+        {/* Info Grid */}
+        <div className="mt-auto grid grid-cols-2 gap-4 mb-6">
+          <div className="bg-slate-900/40 rounded-2xl p-3 border border-slate-700/30">
+            <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest mb-1 flex items-center gap-1">
+              <CalendarDays size={10} /> 频率
+            </p>
+            <div className="flex items-baseline gap-1">
+              <span className="text-lg font-black font-mono text-white">{habit.max_interval}</span>
+              <span className="text-[9px] font-bold text-slate-500 italic">DAYS</span>
             </div>
           </div>
-
           <div className={cn(
-            "flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all shrink-0 whitespace-nowrap group-hover:scale-105 active:scale-95",
-            isUrgent 
-              ? "bg-red-500 text-white shadow-[0_10px_25px_rgba(239,68,68,0.3)]" 
-              : "bg-emerald-500 text-slate-900 shadow-[0_10px_25px_rgba(16,185,129,0.2)]"
+            "rounded-2xl p-3 border",
+            isUrgent ? "bg-red-500/10 border-red-500/20" : "bg-slate-900/40 border-slate-700/30"
           )}>
-            <span>{isUrgent ? "自救" : "打卡"}</span>
-            <ArrowRight size={14} strokeWidth={4} />
+            <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest mb-1">
+              已坚持
+            </p>
+            <div className="flex items-baseline gap-1">
+              <span className={cn("text-lg font-black font-mono", isUrgent ? "text-red-500" : "text-emerald-400")}>
+                {diffDays}
+              </span>
+              <span className="text-[9px] font-bold text-slate-500 italic">D</span>
+            </div>
           </div>
         </div>
 
-        {/* Subtle Glow */}
+        {/* Action Button */}
         <div className={cn(
-          "absolute -right-10 -bottom-10 w-32 h-32 blur-[60px] opacity-10 rounded-full pointer-events-none transition-all duration-1000",
-          isUrgent ? "bg-red-500" : "bg-emerald-500"
+          "w-full flex items-center justify-center gap-3 py-4 rounded-2xl font-black text-sm uppercase tracking-widest transition-all group-hover:scale-[1.02] active:scale-95",
+          isUrgent 
+            ? "bg-red-500 text-white shadow-[0_10px_30px_rgba(239,68,68,0.4)]" 
+            : isDueTomorrow
+              ? "bg-amber-500 text-slate-900 shadow-[0_10px_30px_rgba(245,158,11,0.3)]"
+              : "bg-emerald-500 text-slate-900 shadow-[0_10px_30px_rgba(16,185,129,0.3)]"
+        )}>
+          <span>{isUrgent ? "自救时间" : isDueTomorrow ? "提前行动" : "开始打卡"}</span>
+          <ArrowRight size={16} strokeWidth={4} />
+        </div>
+
+        {/* Subtle Background Glow */}
+        <div className={cn(
+          "absolute -right-16 -bottom-16 w-48 h-48 blur-[80px] opacity-20 rounded-full pointer-events-none transition-all duration-1000",
+          isUrgent ? "bg-red-600" : isDueTomorrow ? "bg-amber-600" : "bg-emerald-600"
         )} />
       </div>
     </motion.div>

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import HabitCard from '@/components/HabitCard';
 import CreateHabitModal from '@/components/CreateHabitModal';
-import { Plus, Loader2, UserCircle, Zap } from 'lucide-react';
+import { Plus, Loader2, UserCircle, Calendar, AlertCircle, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useHabits } from '@/hooks/useHabits';
 import { supabase } from '@/lib/supabase';
@@ -11,22 +11,22 @@ import NotificationBell from '@/components/NotificationBell';
 import AuthModal from '@/components/AuthModal';
 import LogForm from '@/components/LogForm';
 import LogoutConfirmModal from '@/components/LogoutConfirmModal';
+import { Habit } from '@/types';
 
 export default function Home() {
-  const { habits, loading, addHabit, logHabit, refresh } = useHabits();
+  const { habits, loading, addHabit, updateHabit, logHabit, refresh } = useHabits();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [loggingHabitId, setLoggingHabitId] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
-    // 获取当前登录用户
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
     });
 
-    // 监听登录状态变化
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (_event === 'SIGNED_IN') {
@@ -38,6 +38,30 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, [refresh]);
 
+  const categorizedHabits = useMemo(() => {
+    const now = Date.now();
+    const dayMs = 1000 * 60 * 60 * 24;
+
+    const today: Habit[] = [];
+    const tomorrow: Habit[] = [];
+    const rest: Habit[] = [];
+
+    habits.forEach(habit => {
+      const lastLogDate = new Date(habit.last_log_at);
+      const diffDays = Math.floor((now - lastLogDate.getTime()) / dayMs);
+      
+      if (diffDays >= habit.max_interval) {
+        today.push(habit);
+      } else if (diffDays === habit.max_interval - 1) {
+        tomorrow.push(habit);
+      } else {
+        rest.push(habit);
+      }
+    });
+
+    return { today, tomorrow, rest };
+  }, [habits]);
+
   const handleLogout = async () => {
     setIsLogoutModalOpen(true);
   };
@@ -46,6 +70,25 @@ export default function Home() {
     await supabase.auth.signOut();
     setIsLogoutModalOpen(false);
     refresh();
+  };
+
+  const handleEdit = (habit: Habit) => {
+    setEditingHabit(habit);
+    setIsModalOpen(true);
+  };
+
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setEditingHabit(null);
+  };
+
+  const handleModalSubmit = async (data: any) => {
+    if (editingHabit) {
+      await updateHabit(editingHabit.id, data);
+    } else {
+      await addHabit(data);
+    }
+    handleModalClose();
   };
 
   return (
@@ -85,22 +128,65 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="mb-12">
+      <section className="space-y-16">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <Loader2 className="animate-spin text-emerald-500" size={48} />
             <p className="text-slate-500 font-medium animate-pulse">正在唤醒你的意志力...</p>
           </div>
         ) : habits.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
-            {habits.map((habit) => (
-              <HabitCard 
-                key={habit.id} 
-                habit={habit} 
-                onLog={(id) => setLoggingHabitId(id)}
-              />
-            ))}
-          </div>
+          <>
+            {/* 今日截止 */}
+            {categorizedHabits.today.length > 0 && (
+              <div className="space-y-8">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500">
+                    <AlertCircle size={20} />
+                  </div>
+                  <h2 className="text-2xl font-black uppercase tracking-tight">今日截止 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.today.length}</span></h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                  {categorizedHabits.today.map((habit) => (
+                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 明日预告 */}
+            {categorizedHabits.tomorrow.length > 0 && (
+              <div className="space-y-8">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <Calendar size={20} />
+                  </div>
+                  <h2 className="text-2xl font-black uppercase tracking-tight">明日预告 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.tomorrow.length}</span></h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                  {categorizedHabits.tomorrow.map((habit) => (
+                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 正在进行 */}
+            {categorizedHabits.rest.length > 0 && (
+              <div className="space-y-8">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                    <Sparkles size={20} />
+                  </div>
+                  <h2 className="text-2xl font-black uppercase tracking-tight">平稳进行 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.rest.length}</span></h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                  {categorizedHabits.rest.map((habit) => (
+                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <div className="py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10 max-w-2xl mx-auto">
             <div className="w-24 h-24 bg-slate-800 rounded-[2rem] flex items-center justify-center mx-auto mb-8 text-slate-700 shadow-inner">
@@ -155,8 +241,10 @@ export default function Home() {
 
       <CreateHabitModal 
         isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        onSubmit={addHabit}
+        onClose={handleModalClose} 
+        onSubmit={handleModalSubmit}
+        initialData={editingHabit}
+        mode={editingHabit ? 'edit' : 'create'}
       />
 
       <AuthModal 
