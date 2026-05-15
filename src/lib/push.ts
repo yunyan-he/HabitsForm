@@ -7,8 +7,10 @@ function urlBase64ToUint8Array(base64String: string) {
     throw new Error('VAPID 公钥缺失，请检查环境变量 NEXT_PUBLIC_VAPID_PUBLIC_KEY');
   }
   try {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    // 强力清洗：移除所有可能的空格、换行、回车以及引号
+    const cleanBase64 = base64String.replace(/[\s"']/g, '');
+    const padding = '='.repeat((4 - (cleanBase64.length % 4)) % 4);
+    const base64 = (cleanBase64 + padding).replace(/-/g, '+').replace(/_/g, '/');
     const rawData = window.atob(base64);
     const outputArray = new Uint8Array(rawData.length);
     for (let i = 0; i < rawData.length; ++i) {
