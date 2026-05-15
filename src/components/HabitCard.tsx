@@ -3,12 +3,13 @@
 import { Habit } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { Clock, Zap, ArrowRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -21,6 +22,8 @@ interface HabitCardProps {
 
 export default function HabitCard({ habit, onLog }: HabitCardProps) {
   const [mounted, setMounted] = useState(false);
+  const router = useRouter();
+  const [longPressTimer, setLongPressTimer] = useState<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -30,72 +33,101 @@ export default function HabitCard({ habit, onLog }: HabitCardProps) {
   const diffDays = Math.floor((Date.now() - lastLogDate.getTime()) / (1000 * 60 * 60 * 24));
   const isUrgent = diffDays >= habit.max_interval;
 
+  const handleLongPressStart = () => {
+    const timer = setTimeout(() => {
+      router.push(`/habit/${habit.id}`);
+    }, 600);
+    setLongPressTimer(timer);
+  };
+
+  const handleLongPressEnd = () => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      setLongPressTimer(null);
+    }
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative"
+      whileHover={{ y: -5 }}
+      whileTap={{ scale: 0.98 }}
+      onMouseDown={handleLongPressStart}
+      onMouseUp={handleLongPressEnd}
+      onTouchStart={handleLongPressStart}
+      onTouchEnd={handleLongPressEnd}
+      onClick={() => onLog?.(habit.id)}
+      className="relative group cursor-pointer"
     >
-      <Link
-        href={`/habit/${habit.id}`}
-        className={cn(
-          "block overflow-hidden rounded-2xl p-5 border transition-all duration-300",
-          isUrgent 
-            ? "bg-red-500/10 border-red-500/50 shadow-[0_0_20px_rgba(239,68,68,0.2)]" 
-            : "bg-slate-800/50 border-slate-700 hover:border-emerald-500/50 shadow-lg"
-        )}
-      >
-        <div className="flex justify-between items-start mb-4">
-          <div>
-            <h3 suppressHydrationWarning className="text-xl font-bold mb-1 tracking-tight">
+      <div className={cn(
+        "relative overflow-hidden rounded-[2rem] p-6 border transition-all duration-500 backdrop-blur-xl",
+        isUrgent 
+          ? "bg-red-500/5 border-red-500/30 shadow-[0_20px_50px_rgba(239,68,68,0.15)]" 
+          : "bg-slate-800/40 border-slate-700/50 hover:border-emerald-500/30 shadow-[0_20px_50px_rgba(0,0,0,0.3)]"
+      )}>
+        {/* Header */}
+        <div className="flex justify-between items-start mb-8">
+          <div className="max-w-[75%]">
+            <h3 suppressHydrationWarning className="text-xl font-black mb-1 tracking-tight group-hover:text-emerald-400 transition-colors">
               {habit.name}
             </h3>
-            <div className="flex items-center text-xs space-x-2 text-slate-400">
-              <Clock size={12} />
+            <div className="flex items-center text-[10px] font-bold text-slate-500 space-x-1.5">
+              <Clock size={12} className="text-slate-600" />
               <span suppressHydrationWarning>
-                上次打卡：{mounted ? formatDistanceToNow(lastLogDate, { addSuffix: true, locale: zhCN }) : '正在计算...'}
+                {mounted ? formatDistanceToNow(lastLogDate, { addSuffix: true, locale: zhCN }) : '...'}
               </span>
             </div>
           </div>
-          {isUrgent ? (
-            <div className="flex items-center space-x-1 px-2 py-1 rounded-full bg-red-500 text-white text-[10px] font-bold animate-pulse">
-              <AlertTriangle size={10} />
-              <span>生死线</span>
-            </div>
-          ) : (
-            <div className="flex items-center space-x-1 px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">
-              <CheckCircle2 size={10} />
-              <span>进行中</span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex items-end justify-between">
-          <div className="space-y-1">
-            <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold">目标周期</p>
-            <p className="text-lg font-mono font-bold text-emerald-400">{habit.goal_days} 天</p>
-          </div>
           
-          <div
-            className={cn(
-              "px-6 py-2 rounded-xl font-bold transition-all active:scale-95 shadow-lg",
-              isUrgent
-                ? "bg-red-500 text-white hover:bg-red-600"
-                : "bg-emerald-500 text-white hover:bg-emerald-600"
-            )}
+          <Link 
+            href={`/habit/${habit.id}`}
+            onClick={(e) => e.stopPropagation()}
+            className="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all active:scale-90"
           >
-            查看详情
+            <Zap size={18} />
+          </Link>
+        </div>
+
+        {/* Stats & Action Area */}
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex items-center gap-4">
+            <div className="space-y-0.5">
+              <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest">目标</p>
+              <div className="flex items-baseline gap-0.5">
+                <span className="text-xl font-black font-mono text-white">{habit.goal_days}</span>
+                <span className="text-[9px] font-bold text-slate-500 italic">D</span>
+              </div>
+            </div>
+            <div className="w-[1px] h-6 bg-slate-700/50" />
+            <div className="space-y-0.5">
+              <p className="text-[9px] text-slate-600 uppercase font-black tracking-widest">已停</p>
+              <div className="flex items-baseline gap-0.5">
+                <span className={cn("text-xl font-black font-mono", isUrgent ? "text-red-500" : "text-emerald-400")}>
+                  {diffDays}
+                </span>
+                <span className="text-[9px] font-bold text-slate-500 italic">D</span>
+              </div>
+            </div>
+          </div>
+
+          <div className={cn(
+            "flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-[11px] uppercase tracking-wider transition-all shrink-0 whitespace-nowrap group-hover:scale-105 active:scale-95",
+            isUrgent 
+              ? "bg-red-500 text-white shadow-[0_10px_25px_rgba(239,68,68,0.3)]" 
+              : "bg-emerald-500 text-slate-900 shadow-[0_10px_25px_rgba(16,185,129,0.2)]"
+          )}>
+            <span>{isUrgent ? "自救" : "打卡"}</span>
+            <ArrowRight size={14} strokeWidth={4} />
           </div>
         </div>
-      </Link>
 
-      {/* Decorative background glow */}
-      <div 
-        className={cn(
-          "absolute -right-4 -bottom-4 w-24 h-24 blur-3xl opacity-20 rounded-full pointer-events-none",
+        {/* Subtle Glow */}
+        <div className={cn(
+          "absolute -right-10 -bottom-10 w-32 h-32 blur-[60px] opacity-10 rounded-full pointer-events-none transition-all duration-1000",
           isUrgent ? "bg-red-500" : "bg-emerald-500"
-        )} 
-      />
+        )} />
+      </div>
     </motion.div>
   );
 }

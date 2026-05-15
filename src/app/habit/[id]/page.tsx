@@ -2,14 +2,15 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useHabits } from '@/hooks/useHabits';
-import { ChevronLeft, Calendar, Trophy, Zap, MessageSquare, BookOpen, Clock } from 'lucide-react';
+import { ChevronLeft, Calendar, Trophy, Zap, MessageSquare, BookOpen, Clock, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import LogForm from '@/components/LogForm';
-import { Log } from '@/types';
+import { Log, Habit } from '@/types';
 import { format } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
+import { supabase } from '@/lib/supabase';
 
 export default function HabitDetails() {
   const { id } = useParams();
@@ -18,8 +19,24 @@ export default function HabitDetails() {
   const [logs, setLogs] = useState<Log[]>([]);
   const [logsLoading, setLogsLoading] = useState(true);
   const [showLogForm, setShowLogForm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   
-  const habit = habits.find(h => h.id === id);
+  const habit = habits.find((h: Habit) => h.id === id);
+
+  const handleDelete = async () => {
+    if (!id || !window.confirm('确定要放弃这个习惯吗？所有的记录都将消失。')) return;
+    setDeleting(true);
+    try {
+      const { error } = await supabase.from('habits').delete().eq('id', id);
+      if (error) throw error;
+      router.push('/');
+      refresh();
+    } catch (err: any) {
+      alert('删除失败: ' + err.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const loadLogs = async () => {
     if (id) {
@@ -50,6 +67,13 @@ export default function HabitDetails() {
           </Link>
           <h1 className="text-xl font-bold">习惯详情</h1>
         </div>
+        <button 
+          onClick={handleDelete}
+          disabled={deleting}
+          className="p-2 hover:bg-red-500/10 text-slate-400 hover:text-red-500 rounded-full transition-all disabled:opacity-50"
+        >
+          <Trash2 size={20} />
+        </button>
       </header>
 
       {/* Hero Card */}
