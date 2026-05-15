@@ -10,11 +10,13 @@ import { supabase } from '@/lib/supabase';
 import NotificationBell from '@/components/NotificationBell';
 import AuthModal from '@/components/AuthModal';
 import LogForm from '@/components/LogForm';
+import LogoutConfirmModal from '@/components/LogoutConfirmModal';
 
 export default function Home() {
   const { habits, loading, addHabit, logHabit, refresh } = useHabits();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [loggingHabitId, setLoggingHabitId] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
 
@@ -37,10 +39,13 @@ export default function Home() {
   }, [refresh]);
 
   const handleLogout = async () => {
-    if (window.confirm('确定要退出登录吗？退出后将无法接收实时提醒。')) {
-      await supabase.auth.signOut();
-      refresh();
-    }
+    setIsLogoutModalOpen(true);
+  };
+
+  const confirmLogout = async () => {
+    await supabase.auth.signOut();
+    setIsLogoutModalOpen(false);
+    refresh();
   };
 
   return (
@@ -61,7 +66,6 @@ export default function Home() {
             <button 
               onClick={handleLogout}
               className="group relative w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/50 flex items-center justify-center overflow-hidden hover:bg-red-500/10 hover:border-red-500/50 transition-all"
-              title="点击登出"
             >
               <span className="text-emerald-500 font-bold group-hover:hidden text-xl">
                 {user.email?.[0].toUpperCase()}
@@ -158,6 +162,12 @@ export default function Home() {
       <AuthModal 
         isOpen={isAuthModalOpen} 
         onClose={() => setIsAuthModalOpen(false)} 
+      />
+
+      <LogoutConfirmModal
+        isOpen={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={confirmLogout}
       />
     </main>
   );

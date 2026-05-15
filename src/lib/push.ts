@@ -18,6 +18,11 @@ export async function subscribeToPush() {
     throw new Error('浏览器不支持 Web Push');
   }
 
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  if (registrations.length === 0) {
+    throw new Error('Service Worker 未就绪。推送功能需在生产环境 (npm run build) 下测试，或在 https 环境下运行。');
+  }
+
   const registration = await navigator.serviceWorker.ready;
   
   // Check if already subscribed

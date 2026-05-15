@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Habit } from '@/types';
 
@@ -9,7 +9,7 @@ export function useHabits() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchHabits = async () => {
+  const fetchHabits = useCallback(async () => {
     try {
       setLoading(true);
       const { data, error } = await supabase
@@ -24,9 +24,9 @@ export function useHabits() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const addHabit = async (habit: Omit<Habit, 'id' | 'user_id' | 'created_at' | 'last_log_at'>) => {
+  const addHabit = useCallback(async (habit: Omit<Habit, 'id' | 'user_id' | 'created_at' | 'last_log_at'>) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
@@ -44,9 +44,9 @@ export function useHabits() {
       setError(e.message);
       throw e;
     }
-  };
+  }, []);
 
-  const logHabit = async (habitId: string, logData: { content?: string, learnings?: string, media_urls?: string[] }) => {
+  const logHabit = useCallback(async (habitId: string, logData: { content?: string, learnings?: string, media_urls?: string[] }) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
@@ -69,9 +69,9 @@ export function useHabits() {
       setError(e.message);
       throw e;
     }
-  };
+  }, [fetchHabits]);
 
-  const getLogs = async (habitId: string) => {
+  const getLogs = useCallback(async (habitId: string) => {
     try {
       const { data, error } = await supabase
         .from('logs')
@@ -85,11 +85,11 @@ export function useHabits() {
       setError(e.message);
       return [];
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchHabits();
-  }, []);
+  }, [fetchHabits]);
 
   return {
     habits,
