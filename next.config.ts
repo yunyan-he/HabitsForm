@@ -8,8 +8,12 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  turbopack: {},
+  /* 显式关闭生产环境的源码映射，确保 sw.js 是干净的 */
+  productionBrowserSourceMaps: false,
+  // 确保在 Vercel 等环境构建时，Serwist 依赖的 Webpack 逻辑能正常执行
+  webpack: (config, { isServer }) => {
+    return config;
+  },
 };
 
 export default withSerwist(nextConfig);
