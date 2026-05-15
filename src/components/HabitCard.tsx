@@ -3,7 +3,7 @@
 import { Habit } from '@/types';
 import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
-import { Clock, Zap, ArrowRight, Settings2, CalendarDays } from 'lucide-react';
+import { Clock, ArrowRight, Settings2, CalendarDays, History, CheckCircle2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,15 +30,14 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
   
   const isUrgent = diffDays >= habit.max_interval;
   const isDueTomorrow = diffDays === habit.max_interval - 1;
+  const isLoggedToday = diffDays === 0;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={() => onLog?.(habit.id)}
-      className="relative group cursor-pointer"
+      className="relative group"
     >
       <div className={cn(
         "relative overflow-hidden rounded-[2.5rem] p-7 border transition-all duration-500 backdrop-blur-xl flex flex-col h-full min-h-[220px]",
@@ -69,6 +68,7 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
                 onEdit?.(habit);
               }}
               className="w-11 h-11 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-500 hover:text-white hover:border-slate-500 transition-all active:scale-90"
+              title="编辑习惯"
             >
               <Settings2 size={18} />
             </button>
@@ -78,8 +78,9 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
                 router.push(`/habit/${habit.id}`);
               }}
               className="w-11 h-11 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-emerald-400 hover:border-emerald-500/50 transition-all active:scale-90"
+              title="查看记录"
             >
-              <Zap size={18} />
+              <History size={18} />
             </button>
           </div>
         </div>
@@ -112,17 +113,35 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
         </div>
 
         {/* Action Button */}
-        <div className={cn(
-          "w-full flex items-center justify-center gap-3 py-4 rounded-2xl font-black text-sm uppercase tracking-widest transition-all group-hover:scale-[1.02] active:scale-95",
-          isUrgent 
-            ? "bg-red-500 text-white shadow-[0_10px_30px_rgba(239,68,68,0.4)]" 
-            : isDueTomorrow
-              ? "bg-amber-500 text-slate-900 shadow-[0_10px_30px_rgba(245,158,11,0.3)]"
-              : "bg-emerald-500 text-slate-900 shadow-[0_10px_30px_rgba(16,185,129,0.3)]"
-        )}>
-          <span>{isUrgent ? "自救时间" : isDueTomorrow ? "提前行动" : "开始打卡"}</span>
-          <ArrowRight size={16} strokeWidth={4} />
-        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isLoggedToday) onLog?.(habit.id);
+          }}
+          disabled={isLoggedToday}
+          className={cn(
+            "w-full flex items-center justify-center gap-3 py-4 rounded-2xl font-black text-sm uppercase tracking-widest transition-all",
+            isLoggedToday
+              ? "bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed opacity-80"
+              : isUrgent 
+                ? "bg-red-500 text-white shadow-[0_10px_30px_rgba(239,68,68,0.4)] hover:scale-[1.02] active:scale-95" 
+                : isDueTomorrow
+                  ? "bg-amber-500 text-slate-900 shadow-[0_10px_30px_rgba(245,158,11,0.3)] hover:scale-[1.02] active:scale-95"
+                  : "bg-emerald-500 text-slate-900 shadow-[0_10px_30px_rgba(16,185,129,0.3)] hover:scale-[1.02] active:scale-95"
+          )}
+        >
+          {isLoggedToday ? (
+            <>
+              <CheckCircle2 size={16} />
+              <span>今日已打卡</span>
+            </>
+          ) : (
+            <>
+              <span>{isUrgent ? "自救时间" : isDueTomorrow ? "提前行动" : "开始打卡"}</span>
+              <ArrowRight size={16} strokeWidth={4} />
+            </>
+          )}
+        </button>
 
         {/* Subtle Background Glow */}
         <div className={cn(
