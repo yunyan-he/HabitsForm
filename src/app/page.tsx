@@ -68,7 +68,7 @@ export default function Home() {
               className="group relative w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/50 flex items-center justify-center overflow-hidden hover:bg-red-500/10 hover:border-red-500/50 transition-all"
             >
               <span className="text-emerald-500 font-bold group-hover:hidden text-xl">
-                {user.email?.[0].toUpperCase()}
+                {(user.email?.split('@')[0] || 'U').toUpperCase()[0]}
               </span>
               <span className="hidden group-hover:block text-red-500 text-[10px] font-black uppercase">
                 OUT

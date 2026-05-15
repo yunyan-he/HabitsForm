@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Mail, Loader2, Lock, Eye, EyeOff } from 'lucide-react';
+import { X, Mail, Loader2, Lock, Eye, EyeOff, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
 interface AuthModalProps {
@@ -11,38 +11,59 @@ interface AuthModalProps {
 }
 
 export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Helper to convert username to dummy email
+  const getDummyEmail = (name: string) => `${name.trim().toLowerCase()}@habits.local`;
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Simple validation: Alphanumeric and underscores only
+    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+      setError('用户名只能包含字母、数字和下划线');
+      return;
+    }
+
+    if (username.length < 3) {
+      setError('用户名至少需要 3 个字符');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     
+    const dummyEmail = getDummyEmail(username);
+
     try {
       if (mode === 'login') {
         const { error } = await supabase.auth.signInWithPassword({
-          email,
+          email: dummyEmail,
           password,
         });
         if (error) throw error;
       } else {
         const { error } = await supabase.auth.signUp({
-          email,
+          email: dummyEmail,
           password,
         });
         if (error) throw error;
-        // If "Confirm email" is disabled, they might be logged in immediately.
-        // If not, they will see an error or need to check email (which we want to avoid).
       }
       onClose();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      setError(message === 'Invalid login credentials' ? '邮箱或密码错误' : message);
+      if (message === 'Invalid login credentials') {
+        setError('用户名或密码错误');
+      } else if (message.includes('User already registered')) {
+        setError('该用户名已被占用');
+      } else {
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -88,14 +109,14 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
 
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2 ml-1">
-                  <Mail size={12} /> Email Address
+                  <User size={12} /> Username
                 </label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="输入你的用户名"
                   className="w-full bg-slate-800/50 text-white border border-slate-700/50 rounded-2xl px-5 py-4 focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 outline-none placeholder:text-slate-600 transition-all"
                 />
               </div>
@@ -133,7 +154,10 @@ export default function AuthModal({ isOpen, onClose }: AuthModalProps) {
               <div className="text-center pt-2">
                 <button
                   type="button"
-                  onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
+                  onClick={() => {
+                    setMode(mode === 'login' ? 'signup' : 'login');
+                    setError(null);
+                  }}
                   className="text-slate-500 hover:text-emerald-400 text-sm font-bold transition-colors"
                 >
                   {mode === 'login' ? "还没有账号？点击注册" : "已有账号？点击登录"}
