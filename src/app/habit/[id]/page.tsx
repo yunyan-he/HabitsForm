@@ -88,7 +88,7 @@ export default function HabitDetails() {
             <div className="flex flex-col items-center p-3 rounded-2xl bg-black/20">
               <Trophy className="text-amber-400 mb-1" size={18} />
               <span className="text-[9px] text-slate-500 uppercase font-bold">坚持</span>
-              <span className="text-lg font-bold">{habit.goal_days}d</span>
+              <span className="text-lg font-bold">{logs.length}次</span>
             </div>
             <div className="flex flex-col items-center p-3 rounded-2xl bg-black/20">
               <Calendar className="text-emerald-400 mb-1" size={18} />

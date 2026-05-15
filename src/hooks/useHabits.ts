@@ -14,11 +14,17 @@ export function useHabits() {
       setLoading(true);
       const { data, error } = await supabase
         .from('habits')
-        .select('*')
+        .select('*, logs(count)')
         .order('last_log_at', { ascending: true });
 
       if (error) throw error;
-      setHabits(data || []);
+      
+      const habitsWithCount = (data || []).map((habit: any) => ({
+        ...habit,
+        logs_count: habit.logs?.[0]?.count || 0
+      }));
+      
+      setHabits(habitsWithCount);
     } catch (e: any) {
       setError(e.message);
     } finally {

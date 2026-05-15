@@ -105,9 +105,9 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
             </p>
             <div className="flex items-baseline gap-1">
               <span className={cn("text-lg font-black font-mono", isUrgent ? "text-red-500" : "text-emerald-400")}>
-                {diffDays}
+                {habit.logs_count || 0}
               </span>
-              <span className="text-[9px] font-bold text-slate-500 italic">D</span>
+              <span className="text-[9px] font-bold text-slate-500 italic">次</span>
             </div>
           </div>
         </div>

@@ -7,6 +7,7 @@ export interface Habit {
   reminder_times: string[];
   last_log_at: string;
   created_at: string;
+  logs_count?: number;
 }
 
 export interface Log {
