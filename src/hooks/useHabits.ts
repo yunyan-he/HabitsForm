@@ -84,7 +84,29 @@ export function useHabits() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User not authenticated');
 
-      // 1. Create Log
+      // 1. 获取习惯当前状态以检查是否逾期
+      const { data: habit } = await supabase
+        .from('habits')
+        .select('*')
+        .eq('id', habitId)
+        .single();
+
+      if (habit) {
+        const lastLogDate = new Date(habit.last_log_at);
+        const lastLogMidnight = new Date(lastLogDate.getFullYear(), lastLogDate.getMonth(), lastLogDate.getDate()).getTime();
+        const nowMidnight = new Date().setHours(0, 0, 0, 0);
+        const diffDays = Math.round((nowMidnight - lastLogMidnight) / (1000 * 60 * 60 * 24));
+
+        if (diffDays > habit.max_interval) {
+          const overdueDays = diffDays - habit.max_interval;
+          const interruptionMsg = `⚠️ 检测到中断：从 ${lastLogDate.toLocaleDateString()} 到 ${new Date().toLocaleDateString()}，共中断 ${overdueDays} 天。此次打卡将重启习惯。`;
+          logData.content = logData.content 
+            ? `${interruptionMsg}\n\n${logData.content}`
+            : interruptionMsg;
+        }
+      }
+
+      // 2. Create Log
       const { error: logError } = await supabase
         .from('logs')
         .insert([{ 

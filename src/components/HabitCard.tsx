@@ -29,7 +29,10 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
   }, []);
 
   const lastLogDate = new Date(habit.last_log_at);
-  const diffDays = Math.floor((Date.now() - lastLogDate.getTime()) / (1000 * 60 * 60 * 24));
+  const lastLogMidnight = new Date(lastLogDate.getFullYear(), lastLogDate.getMonth(), lastLogDate.getDate()).getTime();
+  const nowMidnight = new Date().setHours(0, 0, 0, 0);
+  const diffDays = Math.round((nowMidnight - lastLogMidnight) / (1000 * 60 * 60 * 24));
+  
   const isUrgent = diffDays >= habit.max_interval;
   const isDueTomorrow = diffDays === habit.max_interval - 1;
 

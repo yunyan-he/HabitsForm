@@ -48,7 +48,12 @@ export default function Home() {
 
     habits.forEach(habit => {
       const lastLogDate = new Date(habit.last_log_at);
-      const diffDays = Math.floor((now - lastLogDate.getTime()) / dayMs);
+      
+      // 设置为当天的 00:00:00 进行比较
+      const lastLogMidnight = new Date(lastLogDate.getFullYear(), lastLogDate.getMonth(), lastLogDate.getDate()).getTime();
+      const nowMidnight = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate()).getTime();
+      
+      const diffDays = Math.round((nowMidnight - lastLogMidnight) / dayMs);
       
       if (diffDays >= habit.max_interval) {
         today.push(habit);
@@ -92,8 +97,8 @@ export default function Home() {
   };
 
   return (
-    <main className="max-w-[1600px] mx-auto px-6 md:px-12 py-12 pb-32 min-h-screen">
-      <header className="mb-16 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+    <main className="max-w-[1600px] mx-auto min-h-screen pb-32 overflow-x-hidden">
+      <header className="px-6 md:px-12 py-12 mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-2 flex items-center gap-2">
             HABITS<span className="bg-emerald-500 text-slate-900 px-3 py-1 rounded-2xl text-3xl md:text-4xl">FORM</span>
@@ -128,7 +133,7 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="space-y-16">
+      <section className="space-y-12">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <Loader2 className="animate-spin text-emerald-500" size={48} />
@@ -138,16 +143,18 @@ export default function Home() {
           <>
             {/* 今日截止 */}
             {categorizedHabits.today.length > 0 && (
-              <div className="space-y-8">
-                <div className="flex items-center gap-3">
+              <div className="space-y-6">
+                <div className="px-6 md:px-12 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500">
                     <AlertCircle size={20} />
                   </div>
                   <h2 className="text-2xl font-black uppercase tracking-tight">今日截止 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.today.length}</span></h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
                   {categorizedHabits.today.map((habit) => (
-                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
+                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -155,16 +162,18 @@ export default function Home() {
 
             {/* 明日预告 */}
             {categorizedHabits.tomorrow.length > 0 && (
-              <div className="space-y-8">
-                <div className="flex items-center gap-3">
+              <div className="space-y-6">
+                <div className="px-6 md:px-12 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
                     <Calendar size={20} />
                   </div>
                   <h2 className="text-2xl font-black uppercase tracking-tight">明日预告 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.tomorrow.length}</span></h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
                   {categorizedHabits.tomorrow.map((habit) => (
-                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
+                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    </div>
                   ))}
                 </div>
               </div>
@@ -172,23 +181,25 @@ export default function Home() {
 
             {/* 正在进行 */}
             {categorizedHabits.rest.length > 0 && (
-              <div className="space-y-8">
-                <div className="flex items-center gap-3">
+              <div className="space-y-6">
+                <div className="px-6 md:px-12 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
                     <Sparkles size={20} />
                   </div>
                   <h2 className="text-2xl font-black uppercase tracking-tight">平稳进行 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.rest.length}</span></h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8">
+                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
                   {categorizedHabits.rest.map((habit) => (
-                    <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
+                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                    </div>
                   ))}
                 </div>
               </div>
             )}
           </>
         ) : (
-          <div className="py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10 max-w-2xl mx-auto">
+          <div className="px-6 py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10 max-w-2xl mx-auto">
             <div className="w-24 h-24 bg-slate-800 rounded-[2rem] flex items-center justify-center mx-auto mb-8 text-slate-700 shadow-inner">
               <Plus size={48} />
             </div>

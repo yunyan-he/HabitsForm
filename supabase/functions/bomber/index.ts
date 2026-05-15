@@ -61,8 +61,14 @@ serve(async (req: Request) => {
 
     for (const h of (habits as Habit[])) {
       const lastLog = new Date(h.last_log_at);
-      const diffMs = now.getTime() - lastLog.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      
+      // 自然天计算 (UTC+8)
+      const lastLogBJ = new Date(lastLog.getTime() + 8 * 60 * 60 * 1000);
+      const lastLogMidnight = new Date(lastLogBJ.getUTCFullYear(), lastLogBJ.getUTCMonth(), lastLogBJ.getUTCDate()).getTime();
+      
+      const nowMidnight = new Date(beijingTime.getUTCFullYear(), beijingTime.getUTCMonth(), beijingTime.getUTCDate()).getTime();
+      
+      const diffDays = Math.round((nowMidnight - lastLogMidnight) / (1000 * 60 * 60 * 24));
 
       // 判定逻辑
       if (diffDays >= h.max_interval) {
