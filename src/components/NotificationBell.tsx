@@ -67,12 +67,22 @@ export default function NotificationBell() {
       console.error(err);
       setStatus('idle');
       
-      setError({
-        title: message.includes('Service Worker 未就绪') ? '服务未就绪 (Dev Mode)' : '提醒系统启动失败',
-        message: message.includes('Service Worker 未就绪') 
-          ? '检测到当前处于开发模式，Service Worker 默认未启动。请运行 npm run build && npm run start 进行测试。'
-          : message
-      });
+      const isDev = process.env.NODE_ENV === 'development';
+      const isSWError = message.includes('Service Worker 未就绪');
+
+      if (isDev && isSWError) {
+        setError({
+          title: '服务未就绪 (Dev Mode)',
+          message: '检测到当前处于开发模式，Service Worker 默认未启动。请运行 npm run build && npm run start 进行测试。'
+        });
+      } else {
+        setError({
+          title: '提醒系统启动失败',
+          message: isSWError 
+            ? '浏览器未检测到 Service Worker 运行。请确保您正在使用 HTTPS 访问并刷新页面重试。' 
+            : message
+        });
+      }
     }
   };
 
