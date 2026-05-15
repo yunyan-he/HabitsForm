@@ -5,14 +5,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { Clock, Zap, ArrowRight, Settings2, CalendarDays } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-
-function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+import { cn } from '@/lib/utils';
 
 interface HabitCardProps {
   habit: Habit;

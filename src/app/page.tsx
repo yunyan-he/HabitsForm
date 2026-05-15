@@ -12,6 +12,7 @@ import AuthModal from '@/components/AuthModal';
 import LogForm from '@/components/LogForm';
 import LogoutConfirmModal from '@/components/LogoutConfirmModal';
 import { Habit } from '@/types';
+import { cn } from '@/lib/utils';
 
 export default function Home() {
   const { habits, loading, addHabit, updateHabit, logHabit, refresh } = useHabits();
@@ -21,6 +22,24 @@ export default function Home() {
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [loggingHabitId, setLoggingHabitId] = useState<string | null>(null);
   const [user, setUser] = useState<any>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setUser(user);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      if (_event === 'SIGNED_IN') {
+        setIsAuthModalOpen(false);
+        refresh();
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [refresh]);
+
+  const [activeTab, setActiveTab] = useState<'today' | 'tomorrow' | 'rest'>('today');
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
@@ -67,6 +86,15 @@ export default function Home() {
     return { today, tomorrow, rest };
   }, [habits]);
 
+  // 默认根据习惯状态自动切换到有数据的 Tab
+  useEffect(() => {
+    if (!loading && habits.length > 0) {
+      if (categorizedHabits.today.length > 0) setActiveTab('today');
+      else if (categorizedHabits.tomorrow.length > 0) setActiveTab('tomorrow');
+      else setActiveTab('rest');
+    }
+  }, [loading, habits.length, categorizedHabits.today.length, categorizedHabits.tomorrow.length]);
+
   const handleLogout = async () => {
     setIsLogoutModalOpen(true);
   };
@@ -96,9 +124,15 @@ export default function Home() {
     handleModalClose();
   };
 
+  const tabs = [
+    { id: 'today', label: '今日截止', icon: AlertCircle, color: 'text-red-500', bg: 'bg-red-500/10', count: categorizedHabits.today.length },
+    { id: 'tomorrow', label: '明日预告', icon: Calendar, color: 'text-amber-500', bg: 'bg-amber-500/10', count: categorizedHabits.tomorrow.length },
+    { id: 'rest', label: '平稳进行', icon: Sparkles, color: 'text-emerald-500', bg: 'bg-emerald-500/10', count: categorizedHabits.rest.length },
+  ] as const;
+
   return (
-    <main className="max-w-[1600px] mx-auto min-h-screen pb-32 overflow-x-hidden">
-      <header className="px-6 md:px-12 py-12 mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+    <main className="max-w-[1600px] mx-auto min-h-screen pb-32">
+      <header className="px-6 md:px-12 py-12 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
         <div>
           <h1 className="text-4xl md:text-5xl font-black tracking-tight mb-2 flex items-center gap-2">
             HABITS<span className="bg-emerald-500 text-slate-900 px-3 py-1 rounded-2xl text-3xl md:text-4xl">FORM</span>
@@ -133,73 +167,75 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="space-y-12">
+      {/* Tab Switcher */}
+      {habits.length > 0 && !loading && (
+        <div className="px-6 md:px-12 mb-10 overflow-x-auto no-scrollbar">
+          <div className="flex p-1.5 bg-slate-800/50 backdrop-blur-xl rounded-[1.5rem] border border-slate-700/50 w-fit min-w-full md:min-w-0">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "relative flex items-center gap-2.5 px-6 py-3.5 rounded-2xl text-sm font-black transition-all duration-300 flex-1 md:flex-none whitespace-nowrap",
+                  activeTab === tab.id ? "text-white" : "text-slate-500 hover:text-slate-300"
+                )}
+              >
+                {activeTab === tab.id && (
+                  <motion.div
+                    layoutId="activeTab"
+                    className="absolute inset-0 bg-slate-700 rounded-2xl -z-10"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                  />
+                )}
+                <tab.icon size={16} className={cn(activeTab === tab.id ? tab.color : "text-slate-600")} />
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span className={cn(
+                    "px-1.5 py-0.5 rounded-md text-[10px] font-mono",
+                    activeTab === tab.id ? tab.bg + " " + tab.color : "bg-slate-800 text-slate-600"
+                  )}>
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <section className="px-6 md:px-12">
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32 space-y-4">
             <Loader2 className="animate-spin text-emerald-500" size={48} />
             <p className="text-slate-500 font-medium animate-pulse">正在唤醒你的意志力...</p>
           </div>
         ) : habits.length > 0 ? (
-          <>
-            {/* 今日截止 */}
-            {categorizedHabits.today.length > 0 && (
-              <div className="space-y-6">
-                <div className="px-6 md:px-12 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center text-red-500">
-                    <AlertCircle size={20} />
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 md:gap-8"
+            >
+              {categorizedHabits[activeTab].length > 0 ? (
+                categorizedHabits[activeTab].map((habit) => (
+                  <HabitCard key={habit.id} habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
+                ))
+              ) : (
+                <div className="col-span-full py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10">
+                  <div className="w-20 h-20 bg-slate-800 rounded-[1.5rem] flex items-center justify-center mx-auto mb-6 text-slate-700">
+                    <Sparkles size={32} />
                   </div>
-                  <h2 className="text-2xl font-black uppercase tracking-tight">今日截止 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.today.length}</span></h2>
+                  <h3 className="text-xl font-bold mb-2">这里空空如也</h3>
+                  <p className="text-slate-500 font-medium px-6">此板块下目前没有需要处理的习惯，去看看别的吧。</p>
                 </div>
-                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
-                  {categorizedHabits.today.map((habit) => (
-                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
-                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 明日预告 */}
-            {categorizedHabits.tomorrow.length > 0 && (
-              <div className="space-y-6">
-                <div className="px-6 md:px-12 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
-                    <Calendar size={20} />
-                  </div>
-                  <h2 className="text-2xl font-black uppercase tracking-tight">明日预告 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.tomorrow.length}</span></h2>
-                </div>
-                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
-                  {categorizedHabits.tomorrow.map((habit) => (
-                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
-                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 正在进行 */}
-            {categorizedHabits.rest.length > 0 && (
-              <div className="space-y-6">
-                <div className="px-6 md:px-12 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                    <Sparkles size={20} />
-                  </div>
-                  <h2 className="text-2xl font-black uppercase tracking-tight">平稳进行 <span className="text-slate-500 ml-2 font-mono">{categorizedHabits.rest.length}</span></h2>
-                </div>
-                <div className="flex overflow-x-auto pb-8 gap-6 px-6 md:px-12 no-scrollbar snap-x">
-                  {categorizedHabits.rest.map((habit) => (
-                    <div key={habit.id} className="min-w-[300px] md:min-w-[380px] snap-start">
-                      <HabitCard habit={habit} onLog={setLoggingHabitId} onEdit={handleEdit} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+              )}
+            </motion.div>
+          </AnimatePresence>
         ) : (
-          <div className="px-6 py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10 max-w-2xl mx-auto">
+          <div className="py-32 text-center border-2 border-dashed border-slate-800 rounded-[3rem] bg-slate-800/10 max-w-2xl mx-auto w-full">
             <div className="w-24 h-24 bg-slate-800 rounded-[2rem] flex items-center justify-center mx-auto mb-8 text-slate-700 shadow-inner">
               <Plus size={48} />
             </div>
