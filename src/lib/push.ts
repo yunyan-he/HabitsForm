@@ -7,17 +7,21 @@ function urlBase64ToUint8Array(base64String: string) {
     throw new Error('VAPID 公钥缺失，请检查环境变量 NEXT_PUBLIC_VAPID_PUBLIC_KEY');
   }
   
-  // 调试日志：只打印首尾，保护安全
-  console.log(`[Push Debug] VAPID Key Length: ${base64String.length}`);
-  console.log(`[Push Debug] VAPID Key Start/End: ${base64String.substring(0, 5)}...${base64String.substring(base64String.length - 5)}`);
+  // 调试日志
+  console.log(`[Push Debug] Raw Key: ${base64String.substring(0, 10)}... (Length: ${base64String.length})`);
 
   try {
-    // 严格清洗：只保留字母、数字、短横线、下划线和等于号
-    const cleanBase64 = base64String.replace(/[^a-zA-Z0-9\-_=]/g, '');
-    const padding = '='.repeat((4 - (cleanBase64.length % 4)) % 4);
-    const base64 = (cleanBase64 + padding).replace(/-/g, '+').replace(/_/g, '/');
+    // 1. 彻底移除所有非 Base64 字符（包括引号、空格、换行、等号）
+    const base64 = base64String.replace(/[^a-zA-Z0-9\-_]/g, '')
+      .replace(/-/g, '+')
+      .replace(/_/g, '/');
     
-    const rawData = window.atob(base64);
+    // 2. 重新计算补位
+    const pad = base64.length % 4;
+    const paddedBase64 = pad ? base64 + '===='.substring(pad) : base64;
+    
+    // 3. 解码
+    const rawData = window.atob(paddedBase64);
     const outputArray = new Uint8Array(rawData.length);
     for (let i = 0; i < rawData.length; ++i) {
       outputArray[i] = rawData.charCodeAt(i);
@@ -25,7 +29,7 @@ function urlBase64ToUint8Array(base64String: string) {
     return outputArray;
   } catch (err) {
     console.error('VAPID Key Decode Error:', err);
-    throw new Error('VAPID 公钥格式错误，无法解码。请按 F12 查看控制台详细日志。');
+    throw new Error(`VAPID 解码失败: ${err instanceof Error ? err.message : '格式错误'}`);
   }
 }
 
