@@ -30,7 +30,7 @@ export default function HabitCard({ habit, onLog, onEdit }: HabitCardProps) {
   
   const isUrgent = diffDays >= habit.max_interval;
   const isDueTomorrow = diffDays === habit.max_interval - 1;
-  const isLoggedToday = diffDays === 0;
+  const isLoggedToday = diffDays === 0 && (habit.logs_count || 0) > 0;
 
   return (
     <motion.div
