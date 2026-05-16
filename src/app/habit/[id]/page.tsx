@@ -20,6 +20,8 @@ export default function HabitDetails() {
   const [logsLoading, setLogsLoading] = useState(true);
   const [showLogForm, setShowLogForm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [showMakeupMenu, setShowMakeupMenu] = useState(false);
+  const [makeupDate, setMakeupDate] = useState<Date | null>(null);
   
   const habit = habits.find((h: Habit) => h.id === id);
 
@@ -56,6 +58,26 @@ export default function HabitDetails() {
   const lastLogDate = new Date(habit.last_log_at);
   const diffDays = Math.floor((Date.now() - lastLogDate.getTime()) / (1000 * 60 * 60 * 24));
   const isUrgent = diffDays >= habit.max_interval;
+
+  const missingDates: Date[] = [];
+  if (!logsLoading) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    for (let i = 1; i <= 3; i++) {
+      const d = new Date(today.getTime() - i * 24 * 60 * 60 * 1000);
+      const dateString = format(d, 'yyyy-MM-dd');
+      
+      const hasLog = logs.some((log: Log) => {
+        const logDate = new Date(log.created_at);
+        return format(logDate, 'yyyy-MM-dd') === dateString;
+      });
+
+      if (!hasLog) {
+        missingDates.push(d);
+      }
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#0F172A] pb-24">
@@ -107,7 +129,48 @@ export default function HabitDetails() {
       {/* Logs Section */}
       <section className="px-6 space-y-6">
         <div className="flex justify-between items-center">
-          <h3 className="font-bold text-slate-500 uppercase tracking-widest text-[10px]">打卡纪实</h3>
+          <div className="flex items-center gap-3 relative">
+            <h3 className="font-bold text-slate-500 uppercase tracking-widest text-[10px]">打卡纪实</h3>
+            <button 
+              onClick={() => setShowMakeupMenu(!showMakeupMenu)}
+              className="text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-400 px-3 py-1 rounded-full transition-colors flex items-center gap-1"
+            >
+              <Calendar size={10} />
+              补打卡
+            </button>
+            
+            <AnimatePresence>
+              {showMakeupMenu && (
+                <motion.div 
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 5 }}
+                  className="absolute top-full left-0 mt-2 w-32 bg-slate-800 border border-slate-700 rounded-xl shadow-xl p-2 z-20"
+                >
+                  <div className="text-[10px] text-slate-400 font-bold px-2 pb-2 mb-1 border-b border-slate-700/50">
+                    可补签日期 (近3天)
+                  </div>
+                  {missingDates.length > 0 ? (
+                    missingDates.map(d => (
+                      <button
+                        key={d.getTime()}
+                        onClick={() => {
+                          setMakeupDate(d);
+                          setShowMakeupMenu(false);
+                          setShowLogForm(true);
+                        }}
+                        className="w-full text-left px-2 py-1.5 text-xs hover:bg-slate-700 rounded-lg transition-colors text-slate-200"
+                      >
+                        {format(d, 'MM月dd日', { locale: zhCN })}
+                      </button>
+                    ))
+                  ) : (
+                     <div className="px-2 py-2 text-xs text-slate-500 text-center">近3天已全勤</div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
           <span className="text-[10px] text-slate-600 font-bold">{logs.length} 次记录</span>
         </div>
 
@@ -166,9 +229,14 @@ export default function HabitDetails() {
             <div className="relative p-4 max-w-md mx-auto w-full">
               <LogForm 
                 habitId={habit.id} 
-                onCancel={() => setShowLogForm(false)}
+                dateStr={makeupDate ? makeupDate.toISOString() : undefined}
+                onCancel={() => {
+                  setShowLogForm(false);
+                  setMakeupDate(null);
+                }}
                 onSuccess={() => {
                   setShowLogForm(false);
+                  setMakeupDate(null);
                   loadLogs();
                   refresh();
                 }}

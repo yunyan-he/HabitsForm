@@ -9,9 +9,10 @@ interface LogFormProps {
   habitId: string;
   onSuccess: () => void;
   onCancel: () => void;
+  dateStr?: string;
 }
 
-export default function LogForm({ habitId, onSuccess, onCancel }: LogFormProps) {
+export default function LogForm({ habitId, onSuccess, onCancel, dateStr }: LogFormProps) {
   const [content, setContent] = useState('');
   const [learnings, setLearnings] = useState('');
   const [images, setImages] = useState<File[]>([]);
@@ -80,13 +81,19 @@ export default function LogForm({ habitId, onSuccess, onCancel }: LogFormProps) 
 
       // 3. Save Log Entry
       const { data: { user } } = await supabase.auth.getUser();
-      const { error: logError } = await supabase.from('logs').insert([{
+      const payload: any = {
         habit_id: habitId,
         user_id: user?.id,
         content,
         learnings,
         media_urls: mediaUrls
-      }]);
+      };
+
+      if (dateStr) {
+        payload.created_at = dateStr;
+      }
+
+      const { error: logError } = await supabase.from('logs').insert([payload]);
 
       if (logError) throw logError;
 
@@ -106,7 +113,9 @@ export default function LogForm({ habitId, onSuccess, onCancel }: LogFormProps) 
       className="space-y-6 bg-slate-900/80 backdrop-blur-xl p-6 rounded-3xl border border-slate-800"
     >
       <div className="flex justify-between items-center mb-2">
-        <h3 className="font-bold text-lg">今日打卡记录</h3>
+        <h3 className="font-bold text-lg">
+          {dateStr ? `补打卡 (${new Date(dateStr).toLocaleDateString()})` : '今日打卡记录'}
+        </h3>
         <button type="button" onClick={onCancel} className="p-2 hover:bg-slate-800 rounded-full">
           <X size={20} />
         </button>
