@@ -9,6 +9,6 @@
   </view>
   <view class="section-title">关于</view>
   <view class="settings surface">
-    <view class="row"><view><text>HabitsForm</text><text class="caption">最大间隔习惯工具</text></view><text class="muted">v0.2.7</text></view>
+    <view class="row"><view><text>MaxInterval</text><text class="caption">最大间隔习惯工具</text></view><text class="muted">v0.2.7</text></view>
   </view>
 </view>

@@ -1,4 +1,4 @@
 {
-  "desc": "HabitsForm 页面索引",
+  "desc": "MaxInterval 页面索引",
   "rules": [{ "action": "allow", "page": "*" }]
 }

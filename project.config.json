@@ -4,7 +4,7 @@
   "libVersion": "trial",
   "miniprogramRoot": "miniprogram/",
   "cloudfunctionRoot": "cloudfunctions/",
-  "projectname": "habitsform-wechat-mvp",
+  "projectname": "maxinterval",
   "setting": {
     "es6": true,
     "postcss": true,

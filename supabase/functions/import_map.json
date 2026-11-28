@@ -1,7 +1,0 @@
-{
-  "imports": {
-    "std/": "https://deno.land/std@0.177.0/",
-    "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2.7.1?target=deno",
-    "web-push": "https://esm.sh/web-push@3.6.1?target=deno"
-  }
-}
