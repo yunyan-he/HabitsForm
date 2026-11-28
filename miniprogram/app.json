@@ -1,0 +1,28 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/create/index",
+    "pages/detail/index",
+    "pages/settings/index"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#f4f2ea",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "HabitsForm",
+    "backgroundColor": "#f4f2ea",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#7a847d",
+    "selectedColor": "#247a52",
+    "backgroundColor": "#fffef9",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "习惯" },
+      { "pagePath": "pages/settings/index", "text": "设置" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

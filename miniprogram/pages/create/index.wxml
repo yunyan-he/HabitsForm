@@ -1,0 +1,36 @@
+<view class="page create-page">
+  <view class="field">
+    <text class="label">我想持续做</text>
+    <input class="text-input surface" maxlength="24" placeholder="例如：练习英语听力" bindinput="onNameInput" auto-focus />
+  </view>
+
+  <view class="field">
+    <text class="label">最长可以隔多久？</text>
+    <view class="intervals">
+      <view
+        wx:for="{{intervals}}"
+        wx:key="*this"
+        class="interval {{maxIntervalDays === item ? 'selected' : ''}}"
+        data-value="{{item}}"
+        bindtap="selectInterval"
+        aria-role="button"
+        aria-label="选择最大间隔：{{item === 1 ? '每天' : item === 7 ? '每周' : item + ' 天'}}"
+      >{{item === 1 ? '每天' : item === 7 ? '每周' : item + ' 天'}}</view>
+    </view>
+    <text class="help">今天开始计时，{{maxIntervalDays}} 天后的今天是第一次截止日。</text>
+  </view>
+
+  <view class="field">
+    <text class="label">计划几点提醒？</text>
+    <picker mode="time" value="{{reminderTime}}" bindchange="selectTime">
+      <view class="picker-row surface">
+        <view><text class="picker-value">{{reminderTime}}</text><text class="caption">创建后可开启微信提醒</text></view>
+        <text>›</text>
+      </view>
+    </picker>
+  </view>
+
+  <view class="principle">没有连续天数，也不会因为一次中断清零。你只需要关注下一次截止日。</view>
+
+  <button class="primary-button submit" disabled="{{!canSubmit}}" bindtap="submit">创建习惯</button>
+</view>

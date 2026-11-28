@@ -40,6 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# WeChat DevTools local preferences
+project.private.config.json
+
 .agents/
 
 docs/

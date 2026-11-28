@@ -1,0 +1,117 @@
+<view class="page" wx:if="{{habit}}">
+  <view class="detail-head">
+    <text class="badge status-{{state.status}}">{{copy.badge}}</text>
+    <view class="habit-name">{{habit.name}}</view>
+    <text class="caption">最大间隔 · {{habit.maxIntervalDays}} 天</text>
+  </view>
+
+  <view class="state-card status-card-{{state.status}}">
+    <view class="state-title">{{copy.title}}</view>
+    <view class="state-copy">{{copy.copy}}</view>
+  </view>
+
+  <view class="actions">
+    <button class="primary-button" disabled="{{completionPending}}" bindtap="completeNow">{{completionPending ? '已经记下来了' : '✓ 刚刚完成'}}</button>
+    <button class="secondary-button" wx:if="{{showLaterReminder}}" bindtap="remindLater">今天稍后提醒</button>
+  </view>
+
+  <view class="reminder-status-warning" wx:if="{{reminderStatusErrorCopy}}" aria-role="status">
+    <view>
+      <text class="reminder-status-warning-title">{{reminderStatusErrorCopy}}</text>
+      <text class="reminder-status-warning-copy">下方时间可能不是最新状态。</text>
+    </view>
+    <button disabled="{{reminderStatusBusy}}" bindtap="retryReminderStatus">{{reminderStatusActionCopy}}</button>
+  </view>
+
+  <view class="reminder-confirmation" wx:if="{{laterReminderCopy}}">
+    <view><text class="reminder-confirmation-title">已添加稍后提醒</text><text class="reminder-confirmation-time">{{laterReminderCopy}}</text></view>
+    <view class="reminder-links">
+      <button disabled="{{reminderBusy}}" bindtap="modifyLaterReminder">{{reminderBusyAction === 'modify' ? '修改中…' : '修改'}}</button>
+      <button disabled="{{reminderBusy}}" bindtap="cancelLaterReminder">{{reminderBusyAction === 'cancel' ? '取消中…' : '取消'}}</button>
+    </view>
+  </view>
+
+  <view class="reminder-confirmation deadline-confirmation" wx:if="{{deadlineReminderCopy}}">
+    <text class="reminder-confirmation-title">截止提醒已开启</text>
+    <text class="reminder-confirmation-time">{{deadlineReminderCopy}}</text>
+  </view>
+
+  <view class="deadline-sync" wx:if="{{deadlineSyncCopy}}" aria-role="status">
+    <view class="loading-ring"></view>
+    <view>
+      <text class="deadline-sync-title">完成已记录</text>
+      <text class="deadline-sync-copy">{{deadlineSyncCopy}}</text>
+    </view>
+  </view>
+
+  <view class="deadline-setup" wx:if="{{showDeadlineSetup}}">
+    <view>
+      <text class="deadline-setup-title">截止提醒未开启</text>
+      <text class="deadline-setup-copy">开启后，微信会在下一次截止日提醒你。</text>
+    </view>
+    <button disabled="{{reminderBusy}}" bindtap="enableDeadlineReminder">{{reminderBusy ? '正在开启…' : '开启提醒'}}</button>
+  </view>
+
+  <view class="reminder-error" wx:if="{{failedReminderCopy}}">
+    <text>{{failedReminderCopy}}</text>
+    <button disabled="{{reminderBusy}}" bindtap="retryReminder">{{reminderBusy ? '正在处理…' : failedReminderActionCopy}}</button>
+  </view>
+
+  <view class="section-title">当前节奏</view>
+  <view class="info surface">
+    <view><text>上次完成</text><text class="muted">{{habit.lastCompletedLabel}}</text></view>
+    <view><text>下一截止</text><text class="due-date">{{state.dueDate}}</text></view>
+    <view><text>最大间隔</text><button class="inline-action" disabled="{{reminderBusy}}" bindtap="editMaxInterval">{{reminderBusyAction === 'interval' ? '正在调整…' : habit.maxIntervalDays + ' 天 · 调整'}}</button></view>
+    <view><text>完成次数</text><text>{{state.completionCount}} 次</text></view>
+  </view>
+
+  <view class="section-title" wx:if="{{habit.completionLabels.length}}">最近完成</view>
+  <view class="history surface" wx:if="{{habit.completionLabels.length}}">
+    <view wx:for="{{habit.completionLabels}}" wx:key="*this">{{item}}</view>
+  </view>
+
+  <button class="delete" disabled="{{deleting}}" bindtap="deleteHabit">{{deleting ? '正在删除…' : '删除这个习惯'}}</button>
+
+  <view class="deleting-mask" wx:if="{{deleting}}" aria-role="status">
+    <view class="deleting-card">
+      <view class="loading-ring"></view>
+      <text>正在删除习惯和提醒…</text>
+      <text class="caption">可以返回上一页，删除会继续完成。</text>
+    </view>
+  </view>
+
+  <view class="time-picker-mask" wx:if="{{showTimePicker}}" bindtap="closeCustomTimePicker"></view>
+  <view class="time-picker-sheet" wx:if="{{showTimePicker}}">
+    <view class="time-picker-head">
+      <button bindtap="closeCustomTimePicker">取消</button>
+      <view>
+        <text class="time-picker-title">自由设置</text>
+        <text class="time-picker-value">今天 {{customTime}}</text>
+      </view>
+      <button class="time-picker-confirm" bindtap="confirmCustomTime">确定</button>
+    </view>
+    <picker-view class="time-picker" value="{{pickerValue}}" indicator-style="height: 88rpx;" bindchange="onCustomTimeChange">
+      <picker-view-column>
+        <view wx:for="{{hours}}" wx:key="*this">{{item}} 时</view>
+      </picker-view-column>
+      <picker-view-column>
+        <view wx:for="{{minutes}}" wx:key="*this">{{item}} 分</view>
+      </picker-view-column>
+    </picker-view>
+  </view>
+
+  <view class="celebration" wx:if="{{showCelebration}}" aria-hidden="true">
+    <view wx:for="{{confetti}}" wx:key="id" class="confetti-piece {{item.className}}"></view>
+  </view>
+
+  <view class="undo-bar" wx:if="{{showUndo}}" aria-role="status">
+    <text>恭喜完成</text>
+    <button bindtap="undoCompletion">撤销</button>
+  </view>
+</view>
+
+<view class="page missing-page" wx:elif="{{habitMissing}}">
+  <view class="missing-title">这个习惯不存在</view>
+  <view class="missing-copy">它可能已经被删除，或者当前链接已经失效。</view>
+  <button class="primary-button" bindtap="goHome">返回习惯列表</button>
+</view>

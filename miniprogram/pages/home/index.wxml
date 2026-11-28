@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="hero" wx:if="{{habits.length}}">
+    <text class="date">今天</text>
+    <view class="headline" wx:if="{{urgentCount}}">今天有 {{urgentCount}} 件事，\n别再往后放了。</view>
+    <view class="headline" wx:else>现在都在节奏里。</view>
+    <text class="subline" wx:if="{{urgentCount}}">完成一次，下一段节奏就会从今天重新开始。</text>
+    <text class="subline" wx:else>不用每天打卡，只需要留意下一次截止日。</text>
+  </view>
+
+  <view class="summary surface" wx:if="{{habits.length}}">
+    <view><text class="summary-number">{{overdueCount}}</text><text>已逾期</text></view>
+    <view><text class="summary-number">{{urgentCount - overdueCount}}</text><text>今天截止</text></view>
+    <view><text class="summary-number">{{habits.length - urgentCount}}</text><text>节奏正常</text></view>
+  </view>
+
+  <view class="section-title" wx:if="{{habits.length}}">我的习惯</view>
+  <view
+    wx:for="{{habits}}"
+    wx:key="id"
+    class="habit-card surface tone-{{item.display.tone}}"
+    data-id="{{item.id}}"
+    bindtap="openHabit"
+    aria-role="button"
+    aria-label="查看习惯：{{item.name}}"
+  >
+    <view class="card-head">
+      <view>
+        <view class="habit-name">{{item.name}}</view>
+        <view class="caption">已经间隔 {{item.state.daysSince}} 天</view>
+      </view>
+      <text class="badge badge-{{item.display.tone}}">{{item.display.label}}</text>
+    </view>
+    <view class="card-foot">
+      <text>最大间隔 {{item.maxIntervalDays}} 天</text>
+      <text class="action">查看 →</text>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!habits.length}}">
+    <view class="empty-mark">续</view>
+    <view class="empty-title">偶尔中断，\n不等于放弃。</view>
+    <view class="empty-copy">设置一个最大间隔。只要在截止前再做一次，就仍然在自己的节奏里。</view>
+    <button class="primary-button" bindtap="createHabit">创建第一个习惯</button>
+  </view>
+
+  <button class="fab" wx:if="{{habits.length}}" bindtap="createHabit" aria-label="新建习惯">＋</button>
+</view>

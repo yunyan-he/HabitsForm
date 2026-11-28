@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HabitsForm 微信小程序 MVP 页面板</title>
+  <style>
+    :root {
+      --ink: #17211b;
+      --muted: #68736c;
+      --paper: #f4f2ea;
+      --surface: #fffef9;
+      --line: #deded4;
+      --green: #247a52;
+      --green-soft: #dceee3;
+      --orange: #d56a37;
+      --orange-soft: #f9e5d6;
+      --red: #b94a45;
+      --red-soft: #f4dedd;
+      --yellow: #a97520;
+      --yellow-soft: #f4ebca;
+      --shadow: 0 18px 50px rgba(41, 52, 45, 0.13);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 5%, rgba(36, 122, 82, 0.12), transparent 25%),
+        linear-gradient(145deg, #e9ece4, #f7f4ec 48%, #ebe7dc);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .board-header {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 56px 28px 24px;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 28px;
+    }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--green);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    .board-header h1 { margin: 0; max-width: 720px; font-size: clamp(32px, 5vw, 58px); line-height: 1.05; letter-spacing: -.04em; }
+    .board-header p:last-child { max-width: 480px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.7; }
+
+    .legend {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 18px 28px 34px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .legend span { padding: 8px 12px; border: 1px solid rgba(23,33,27,.1); border-radius: 999px; background: rgba(255,255,255,.55); color: var(--muted); font-size: 12px; }
+
+    .screen-grid {
+      max-width: 1420px;
+      margin: 0 auto;
+      padding: 0 28px 80px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+      gap: 42px 28px;
+      align-items: start;
+    }
+    .screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .screen-label { width: 390px; display: flex; justify-content: space-between; align-items: baseline; }
+    .screen-label strong { font-size: 14px; }
+    .screen-label span { color: var(--muted); font-size: 12px; }
+    .phone {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      overflow: hidden;
+      border: 8px solid #202721;
+      border-radius: 45px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .statusbar { height: 44px; padding: 14px 22px 0; display: flex; justify-content: space-between; font-size: 12px; font-weight: 750; }
+    .appbar { min-height: 54px; padding: 5px 20px 12px; display: flex; align-items: center; justify-content: space-between; }
+    .appbar h2 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+    .appbar .round { width: 34px; height: 34px; border-radius: 50%; background: rgba(23,33,27,.07); display: grid; place-items: center; font-size: 18px; }
+    .content { height: calc(100% - 98px); overflow: hidden; padding: 12px 20px 106px; }
+    .content.scroll { overflow-y: auto; scrollbar-width: none; }
+
+    h3 { margin: 0; font-size: 30px; line-height: 1.12; letter-spacing: -.04em; }
+    h4 { margin: 0; font-size: 16px; }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .body { font-size: 14px; line-height: 1.65; }
+    .section-title { margin: 24px 2px 11px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 780; }
+    .section-title span { color: var(--muted); font-size: 11px; font-weight: 500; }
+
+    .btn { width: 100%; min-height: 52px; border: 0; border-radius: 15px; font: inherit; font-weight: 750; cursor: default; }
+    .btn-primary { background: var(--green); color: white; box-shadow: 0 10px 24px rgba(36,122,82,.2); }
+    .btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+    .btn-ghost { background: transparent; color: var(--muted); }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .bottom-action { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; padding: 14px 20px 24px; background: linear-gradient(to top, var(--paper) 72%, rgba(244,242,234,0)); }
+    .tabbar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 78px; padding: 10px 48px 22px; display: flex; justify-content: space-between; background: rgba(255,254,249,.94); border-top: 1px solid var(--line); backdrop-filter: blur(14px); }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #8a928c; font-size: 10px; }
+    .tab b { font-size: 20px; line-height: 1; }
+    .tab.active { color: var(--green); }
+    .fab { position: absolute; z-index: 5; right: 20px; bottom: 94px; width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--ink); color: white; font-size: 26px; box-shadow: 0 12px 24px rgba(23,33,27,.25); }
+
+    .hero { padding: 18px 0 12px; }
+    .hero .date { margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+    .hero p { margin-top: 12px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .summary-strip { margin: 16px 0 6px; padding: 13px 15px; display: flex; justify-content: space-between; border-radius: 15px; background: var(--surface); border: 1px solid var(--line); }
+    .summary-strip div { text-align: center; }
+    .summary-strip b { display: block; font-size: 19px; }
+    .summary-strip span { color: var(--muted); font-size: 10px; }
+
+    .habit-card { margin-bottom: 10px; padding: 16px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+    .habit-card.due { border-color: #e5ba9d; background: #fffaf6; }
+    .habit-card.overdue { border-color: #ddb0ae; background: #fff8f7; }
+    .habit-head { display: flex; justify-content: space-between; gap: 10px; }
+    .habit-name { font-size: 16px; font-weight: 780; }
+    .habit-meta { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .badge { height: fit-content; padding: 5px 8px; border-radius: 999px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .badge.safe { color: var(--green); background: var(--green-soft); }
+    .badge.soon { color: var(--yellow); background: var(--yellow-soft); }
+    .badge.due { color: var(--orange); background: var(--orange-soft); }
+    .badge.overdue { color: var(--red); background: var(--red-soft); }
+    .habit-progress { margin-top: 15px; height: 6px; border-radius: 999px; background: #e8e8df; overflow: hidden; }
+    .habit-progress i { display: block; height: 100%; border-radius: inherit; background: var(--green); }
+    .due .habit-progress i { background: var(--orange); }
+    .overdue .habit-progress i { background: var(--red); }
+    .habit-foot { margin-top: 11px; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
+    .text-action { color: var(--green); font-weight: 750; }
+
+    .intro { height: 100%; padding: 52px 22px 30px; display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 9px; color: var(--green); font-size: 13px; font-weight: 850; letter-spacing: .08em; }
+    .brand-mark { width: 32px; height: 32px; border-radius: 11px 11px 11px 3px; display: grid; place-items: center; background: var(--green); color: white; }
+    .intro-copy { margin-top: 82px; }
+    .intro-copy h3 { font-size: 42px; }
+    .intro-copy p { margin-top: 18px; color: var(--muted); font-size: 15px; line-height: 1.75; }
+    .interval-visual { margin: 46px 0 28px; display: flex; align-items: center; }
+    .interval-visual .dot { width: 15px; height: 15px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 7px var(--green-soft); }
+    .interval-visual .line { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, #aeb8b1 0 8px, transparent 8px 14px); }
+    .interval-visual .deadline { padding: 9px 12px; border-radius: 12px; background: var(--orange-soft); color: var(--orange); font-size: 12px; font-weight: 750; }
+    .intro-bottom { margin-top: auto; }
+    .intro-bottom .small { margin-top: 14px; text-align: center; }
+
+    .field { margin-top: 18px; }
+    .field label { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 750; }
+    .input { min-height: 52px; padding: 15px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); font-size: 15px; }
+    .choice-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .choice { padding: 12px 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-align: center; color: var(--muted); font-size: 12px; }
+    .choice.active { border-color: var(--green); background: var(--green-soft); color: var(--green); font-weight: 750; }
+    .setting-row { min-height: 58px; padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+    .setting-row + .setting-row { margin-top: 8px; }
+    .setting-row b { display: block; font-size: 13px; }
+    .setting-row span { color: var(--muted); font-size: 11px; }
+    .switch { width: 42px; height: 24px; padding: 3px; border-radius: 999px; background: var(--green); }
+    .switch::after { content: ""; display: block; width: 18px; height: 18px; margin-left: 18px; border-radius: 50%; background: white; }
+
+    .state-orbit { position: relative; width: 220px; height: 220px; margin: 18px auto 24px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--orange) 0 72%, #e5e4da 72%); }
+    .state-orbit::before { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: var(--paper); }
+    .state-orbit .center { position: relative; z-index: 1; text-align: center; }
+    .state-orbit .center b { display: block; color: var(--orange); font-size: 52px; line-height: 1; letter-spacing: -.06em; }
+    .state-orbit .center span { color: var(--muted); font-size: 12px; }
+    .detail-title { text-align: center; }
+    .detail-title h3 { font-size: 25px; }
+    .detail-title p { margin-top: 7px; color: var(--muted); font-size: 12px; }
+    .history-row { padding: 12px 2px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .history-row b { font-size: 13px; }
+
+    .time-hero { padding: 20px 0 24px; }
+    .time-hero h3 { font-size: 31px; }
+    .time-hero p { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .time-chips { display: flex; flex-wrap: wrap; gap: 9px; }
+    .time-chip { min-width: 74px; padding: 12px; border-radius: 13px; background: var(--surface); border: 1px solid var(--line); text-align: center; font-size: 13px; }
+    .time-chip.active { background: var(--ink); border-color: var(--ink); color: white; }
+    .clock { margin: 22px 0; padding: 27px 0; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); text-align: center; }
+    .clock b { font-size: 54px; letter-spacing: -.05em; }
+    .clock span { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; }
+    .notice { padding: 13px 14px; display: flex; gap: 10px; border-radius: 13px; background: var(--green-soft); color: #245b40; font-size: 11px; line-height: 1.55; }
+
+    .success-mark { width: 80px; height: 80px; margin: 70px auto 24px; border-radius: 26px; display: grid; place-items: center; background: var(--green); color: white; font-size: 36px; transform: rotate(-3deg); box-shadow: 0 14px 32px rgba(36,122,82,.22); }
+    .success-copy { text-align: center; }
+    .success-copy h3 { font-size: 30px; }
+    .success-copy p { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .next-card { margin: 34px 0 20px; padding: 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+    .next-card .big-date { margin: 6px 0; color: var(--green); font-size: 29px; font-weight: 820; letter-spacing: -.03em; }
+
+    .overdue-hero { margin: 10px 0 20px; padding: 26px 20px; border-radius: 22px; background: var(--red-soft); }
+    .overdue-hero .days { color: var(--red); font-size: 64px; font-weight: 850; line-height: 1; letter-spacing: -.07em; }
+    .overdue-hero h3 { margin-top: 8px; font-size: 26px; }
+    .overdue-hero p { margin-top: 10px; color: #744a48; font-size: 13px; line-height: 1.55; }
+    .kind-note { margin: 16px 0 24px; padding-left: 12px; border-left: 3px solid var(--green); color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+    .settings-group { margin-top: 18px; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .settings-group .plain-row { min-height: 58px; padding: 14px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+    .settings-group .plain-row:last-child { border-bottom: 0; }
+    .plain-row b { font-size: 13px; }
+    .plain-row span { color: var(--muted); font-size: 11px; }
+    .status-good { color: var(--green) !important; font-weight: 750; }
+
+    .wechat-mask { position: absolute; z-index: 8; inset: 0; display: flex; align-items: end; background: rgba(0,0,0,.42); }
+    .wechat-sheet { width: 100%; padding: 22px 20px 28px; border-radius: 24px 24px 0 0; background: white; }
+    .wechat-sheet h4 { text-align: center; font-size: 17px; }
+    .wechat-sheet > p { margin: 8px auto 18px; max-width: 280px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .subscription-item { padding: 14px; display: flex; justify-content: space-between; border-radius: 13px; background: #f6f6f6; font-size: 13px; }
+    .subscription-item span:last-child { color: #8a8a8a; }
+    .wechat-actions { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .wechat-actions button { height: 48px; border: 0; border-radius: 10px; font-size: 15px; }
+    .wechat-actions .allow { background: #07c160; color: white; }
+
+    @media (max-width: 620px) {
+      .board-header { align-items: start; flex-direction: column; padding-top: 34px; }
+      .screen-grid { grid-template-columns: 1fr; padding-left: 12px; padding-right: 12px; }
+      .phone, .screen-label { width: min(390px, calc(100vw - 28px)); }
+      .phone { height: calc((min(390px, calc(100vw - 28px))) * 2.164); max-height: 844px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="board-header">
+    <div>
+      <p class="eyebrow">HabitsForm · WeChat MVP</p>
+      <h1>不是保持连续，<br />而是别让间隔失控。</h1>
+    </div>
+    <p>完整页面板 v1。用低摩擦的“最大间隔”替代连胜压力，在完成和稍后提醒时自然续订下一条微信消息。</p>
+  </header>
+  <div class="legend">
+    <span>390 × 844</span><span>微信原生小程序方向</span><span>低摩擦</span><span>不羞辱逾期</span><span>一次性订阅消息</span>
+  </div>
+
+  <main class="screen-grid">
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>01 · 首次进入</strong><span>讲清核心机制</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="intro">
+          <div class="brand"><span class="brand-mark">续</span> HABITSFORM</div>
+          <div class="intro-copy">
+            <h3>偶尔中断，<br />不等于放弃。</h3>
+            <p>不用追求连续打卡。只要在你设定的最大间隔内，再做一次就好。</p>
+          </div>
+          <div class="interval-visual">
+            <span class="dot"></span><span class="line"></span><span class="deadline">最晚周四</span>
+          </div>
+          <div class="body muted">例如设置“每 3 天至少一次”，周一完成后，周四就是下一次截止日。</div>
+          <div class="intro-bottom">
+            <button class="btn btn-primary">创建第一个习惯</button>
+            <p class="small muted">微信登录后，数据只对你可见</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>02 · 首页</strong><span>一眼看懂优先级</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><h2>HabitsForm</h2><span class="round">⋯</span></div>
+        <div class="content scroll">
+          <div class="hero">
+            <p class="date">11 月 12 日 · 星期四</p>
+            <h3>今天有一件事，<br />别再往后放了。</h3>
+            <p>英语听力今天完成，就仍然在你设定的节奏里。</p>
+          </div>
+          <div class="summary-strip">
+            <div><b>1</b><span>已逾期</span></div><div><b>1</b><span>今天截止</span></div><div><b>3</b><span>节奏正常</span></div>
+          </div>
+          <div class="section-title">需要你处理 <span>2 项</span></div>
+          <article class="habit-card overdue">
+            <div class="habit-head"><div><div class="habit-name">力量训练</div><div class="habit-meta">上次完成 · 5 天前</div></div><span class="badge overdue">逾期 2 天</span></div>
+            <div class="habit-progress"><i style="width:100%"></i></div>
+            <div class="habit-foot"><span>最大间隔 3 天</span><span class="text-action">现在完成 →</span></div>
+          </article>
+          <article class="habit-card due">
+            <div class="habit-head"><div><div class="habit-name">英语听力</div><div class="habit-meta">上次完成 · 3 天前</div></div><span class="badge due">今天截止</span></div>
+            <div class="habit-progress"><i style="width:92%"></i></div>
+            <div class="habit-foot"><span>今晚 21:00 提醒</span><span class="text-action">刚刚完成 →</span></div>
+          </article>
+          <div class="section-title">保持节奏 <span>3 项</span></div>
+          <article class="habit-card">
+            <div class="habit-head"><div><div class="habit-name">阅读</div><div class="habit-meta">上次完成 · 昨天</div></div><span class="badge safe">还剩 2 天</span></div>
+            <div class="habit-progress"><i style="width:34%"></i></div>
+            <div class="habit-foot"><span>周六截止</span><span>最大间隔 3 天</span></div>
+          </article>
+        </div>
+        <span class="fab">＋</span>
+        <nav class="tabbar"><span class="tab active"><b>◉</b>习惯</span><span class="tab"><b>⚙</b>设置</span></nav>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>03 · 创建习惯</strong><span>60 秒内完成</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><span class="round">‹</span><h2>新建习惯</h2><span style="width:34px"></span></div>
+        <div class="content">
+          <div class="field"><label>我想持续做</label><div class="input">练习英语听力</div></div>
+          <div class="field">
+            <label>最长可以隔多久？</label>
+            <div class="choice-grid"><div class="choice">每天</div><div class="choice">2 天</div><div class="choice active">3 天</div><div class="choice">每周</div></div>
+            <p class="small muted" style="margin-top:9px">今天开始计时，3 天后的今天是第一次截止日。</p>
+          </div>
+          <div class="field"><label>截止日几点提醒？</label><div class="setting-row"><div><b>晚上 9:00</b><span>只在截止日提醒</span></div><strong>›</strong></div></div>
+          <div class="field"><label>微信提醒</label><div class="setting-row"><div><b>创建后开启第一次提醒</b><span>微信会请你确认一次</span></div><span class="switch"></span></div></div>
+          <div class="notice" style="margin-top:20px"><span>✓</span><span>没有连续天数，也不会因为一次中断清零。你只需要关注下一次截止日。</span></div>
+        </div>
+        <div class="bottom-action"><button class="btn btn-primary">创建习惯</button></div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>04 · 习惯详情</strong><span>今天截止状态</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><span class="round">‹</span><h2>习惯详情</h2><span class="round">⋯</span></div>
+        <div class="content scroll">
+          <div class="detail-title"><span class="badge due">今天不做就会超出间隔</span><h3 style="margin-top:12px">英语听力</h3><p>最大间隔 · 3 天</p></div>
+          <div class="state-orbit"><div class="center"><b>3</b><span>天没有完成</span></div></div>
+          <div class="btn-row"><button class="btn btn-primary">✓ 刚刚完成</button><button class="btn btn-secondary">◷ 稍后提醒</button></div>
+          <div class="section-title">当前节奏</div>
+          <div class="setting-row"><div><b>上次完成</b><span>11 月 9 日 · 21:34</span></div><strong>3 天前</strong></div>
+          <div class="setting-row"><div><b>下一截止</b><span>今天结束前</span></div><strong style="color:var(--orange)">今天</strong></div>
+          <div class="section-title">最近完成</div>
+          <div class="history-row"><div><b>11 月 9 日</b><div class="muted small">间隔 2 天</div></div><span>21:34</span></div>
+          <div class="history-row"><div><b>11 月 7 日</b><div class="muted small">间隔 3 天</div></div><span>18:20</span></div>
+          <div class="history-row"><div><b>11 月 4 日</b><div class="muted small">首次完成</div></div><span>20:05</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>05 · 今天稍后提醒</strong><span>具体时间 + 授权</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><span class="round">×</span><h2>稍后提醒</h2><span style="width:34px"></span></div>
+        <div class="content">
+          <div class="time-hero"><h3>这次你准备<br />几点做？</h3><p>选择一个具体时间。到了之后，微信会发送一条服务通知。</p></div>
+          <div class="time-chips"><div class="time-chip">18:00</div><div class="time-chip active">20:30</div><div class="time-chip">21:00</div><div class="time-chip">22:00</div></div>
+          <div class="clock"><b>20:30</b><span>今天 · 约 10 小时后</span></div>
+          <div class="notice"><span>🔔</span><span>点击确认后，微信会询问是否允许这一次提醒。拒绝不会改变你的习惯记录。</span></div>
+        </div>
+        <div class="bottom-action"><button class="btn btn-primary">确认时间并开启提醒</button></div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>06 · 完成反馈</strong><span>顺手续订下一次</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="content" style="height:calc(100% - 44px); padding-top:0">
+          <div class="success-mark">✓</div>
+          <div class="success-copy"><h3>已经记下来了。</h3><p>这次间隔 3 天，仍然在你设定的节奏内。</p></div>
+          <div class="next-card"><span class="small muted">下一次最晚完成</span><div class="big-date">11 月 15 日</div><p class="small muted">星期日 · 晚上 9:00 提醒</p></div>
+          <div class="notice"><span>🔔</span><span>微信每次只允许一条提醒。现在确认，才能在下一截止日通知你。</span></div>
+        </div>
+        <div class="bottom-action"><button class="btn btn-primary">开启下一次截止提醒</button><button class="btn btn-ghost" style="margin-top:7px">暂不开启</button></div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>07 · 逾期状态</strong><span>清晰，但不羞辱</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><span class="round">‹</span><h2>力量训练</h2><span class="round">⋯</span></div>
+        <div class="content">
+          <div class="overdue-hero"><div class="days">5 天</div><h3>没有完成了</h3><p>你设定的最大间隔是 3 天，目前超过了 2 天。</p></div>
+          <div class="kind-note">中断只是信息，不是失败。现在做一次，下一段节奏就从今天重新开始。</div>
+          <button class="btn btn-primary">✓ 我刚刚完成了</button>
+          <button class="btn btn-secondary" style="margin-top:10px">◷ 今天具体时间提醒我</button>
+          <div class="section-title">上次完成</div>
+          <div class="setting-row"><div><b>11 月 7 日 · 19:10</b><span>当时间隔 2 天</span></div><strong>›</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>08 · 设置</strong><span>通知状态透明</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><h2>设置</h2><span class="round">⋯</span></div>
+        <div class="content">
+          <div class="section-title">提醒</div>
+          <div class="settings-group">
+            <div class="plain-row"><div><b>微信服务通知</b><span>由每次操作单独授权</span></div><span class="status-good">可用</span></div>
+            <div class="plain-row"><div><b>默认提醒时间</b><span>用于新建习惯</span></div><span>21:00　›</span></div>
+            <div class="plain-row"><div><b>待发送提醒</b><span>已获得授权的消息</span></div><span>2 条　›</span></div>
+          </div>
+          <div class="section-title">数据与隐私</div>
+          <div class="settings-group">
+            <div class="plain-row"><b>数据说明</b><span>›</span></div>
+            <div class="plain-row"><b>隐私保护指引</b><span>›</span></div>
+            <div class="plain-row"><b>删除全部数据</b><span>›</span></div>
+          </div>
+          <div class="section-title">关于</div>
+          <div class="settings-group">
+            <div class="plain-row"><div><b>HabitsForm</b><span>最大间隔习惯工具</span></div><span>v0.1</span></div>
+            <div class="plain-row"><b>意见反馈</b><span>›</span></div>
+          </div>
+        </div>
+        <nav class="tabbar"><span class="tab"><b>◉</b>习惯</span><span class="tab active"><b>⚙</b>设置</span></nav>
+      </div>
+    </section>
+
+    <section class="screen-wrap">
+      <div class="screen-label"><strong>09 · 微信订阅确认</strong><span>系统弹窗示意</span></div>
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>● ● ●</span></div>
+        <div class="appbar"><span class="round">×</span><h2>提醒确认</h2><span style="width:34px"></span></div>
+        <div class="content">
+          <div class="success-mark" style="margin-top:45px">🔔</div>
+          <div class="success-copy"><h3>差最后一步</h3><p>允许后，我们才能在 11 月 15 日晚上 9:00 提醒你。</p></div>
+        </div>
+        <div class="wechat-mask">
+          <div class="wechat-sheet">
+            <h4>接收以下消息通知</h4>
+            <p>你可以在小程序设置中管理订阅消息</p>
+            <div class="subscription-item"><span>习惯截止提醒</span><span>允许</span></div>
+            <div class="wechat-actions"><button>取消</button><button class="allow">允许</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

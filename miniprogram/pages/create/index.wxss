@@ -1,0 +1,13 @@
+.create-page { padding-top: 22rpx; }
+.field { margin-bottom: 44rpx; }
+.label { display: block; margin-bottom: 16rpx; font-size: 30rpx; font-weight: 700; }
+.text-input { height: 104rpx; padding: 0 28rpx; font-size: 31rpx; }
+.intervals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14rpx; }
+.interval { padding: 24rpx 4rpx; border: 1rpx solid #deded4; border-radius: 24rpx; color: #68736c; background: #fffef9; text-align: center; font-size: 29rpx; }
+.interval.selected { border-color: #247a52; color: #247a52; background: #dceee3; font-weight: 700; }
+.help { display: block; margin-top: 16rpx; color: #68736c; font-size: 27rpx; line-height: 1.5; }
+.picker-row { min-height: 96rpx; padding: 20rpx 26rpx; display: flex; align-items: center; justify-content: space-between; }
+.picker-value { display: block; margin-bottom: 3rpx; font-size: 29rpx; font-weight: 700; }
+.principle { padding: 24rpx 26rpx; border-radius: 24rpx; color: #245b40; background: #dceee3; font-size: 28rpx; line-height: 1.6; }
+.submit { position: fixed; left: 32rpx; right: 32rpx; bottom: 48rpx; width: auto; }
+.submit[disabled] { color: #9ba39e; background: #dfe2de; }

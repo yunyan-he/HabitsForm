@@ -1,0 +1,24 @@
+.hero { padding: 24rpx 4rpx 30rpx; }
+.date { color: #68736c; font-size: 29rpx; }
+.headline { margin-top: 14rpx; font-size: 48rpx; line-height: 1.2; font-weight: 800; white-space: pre-line; letter-spacing: -1rpx; }
+.subline { display: block; margin-top: 18rpx; color: #68736c; font-size: 30rpx; line-height: 1.55; }
+.summary { padding: 26rpx 18rpx; display: flex; justify-content: space-around; text-align: center; color: #68736c; font-size: 26rpx; }
+.summary view { display: flex; flex-direction: column; gap: 4rpx; }
+.summary-number { color: #17211b; font-size: 36rpx; font-weight: 750; }
+.habit-card { margin-bottom: 18rpx; padding: 28rpx; }
+.tone-overdue { border-color: #ddb0ae; background: #fff8f7; }
+.tone-due { border-color: #e5ba9d; background: #fffaf6; }
+.card-head, .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.habit-name { margin-bottom: 8rpx; font-size: 34rpx; font-weight: 750; }
+.badge { padding: 10rpx 16rpx; border-radius: 999rpx; font-size: 25rpx; font-weight: 700; }
+.badge-overdue { color: #b94a45; background: #f4dedd; }
+.badge-due { color: #d56a37; background: #f9e5d6; }
+.badge-soon { color: #a97520; background: #f4ebca; }
+.badge-safe, .badge-done { color: #247a52; background: #dceee3; }
+.card-foot { margin-top: 28rpx; color: #68736c; font-size: 28rpx; }
+.action { color: #247a52; font-weight: 700; }
+.empty { min-height: 76vh; display: flex; flex-direction: column; justify-content: center; }
+.empty-mark { width: 72rpx; height: 72rpx; border-radius: 24rpx 24rpx 24rpx 8rpx; display: flex; align-items: center; justify-content: center; color: #fff; background: #247a52; font-weight: 800; }
+.empty-title { margin-top: 56rpx; font-size: 52rpx; line-height: 1.18; font-weight: 800; white-space: pre-line; letter-spacing: -1rpx; }
+.empty-copy { margin: 26rpx 0 56rpx; color: #68736c; font-size: 30rpx; line-height: 1.65; }
+.fab { position: fixed; right: 32rpx; bottom: 150rpx; width: 108rpx; min-width: 108rpx; max-width: 108rpx; height: 108rpx; min-height: 108rpx; margin: 0; padding: 0; border-radius: 34rpx; color: #fff; background: #17211b; font-size: 50rpx; line-height: 108rpx; box-shadow: 0 20rpx 40rpx rgba(23,33,27,.22); }
