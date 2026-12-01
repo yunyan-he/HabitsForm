@@ -19,3 +19,6 @@ project.private.config.json
 
 .agents/
 docs/
+
+# Private predecessor/origin notes (not uploaded)
+origin-notes/
