@@ -7,6 +7,10 @@
       <view class="row"><view><text>默认提醒时间</text><text class="caption">用于新建习惯</text></view><text>{{defaultReminderTime}} ›</text></view>
     </picker>
   </view>
+  <view class="section-title">好友陪伴</view>
+  <view class="settings surface">
+    <view class="row" bindtap="openCompanions"><view><text>我的陪伴与邀请</text><text class="caption">查看好友状态和通知动态</text></view><text>›</text></view>
+  </view>
   <view class="section-title">关于</view>
   <view class="settings surface">
     <view class="row"><view><text>MaxInterval</text><text class="caption">最大间隔习惯工具</text></view><text class="muted">v0.2.7</text></view>

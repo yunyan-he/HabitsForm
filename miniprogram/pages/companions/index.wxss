@@ -1,0 +1,12 @@
+.title { font-size: 48rpx; font-weight: 750; margin: 16rpx 0; }
+.card { padding: 32rpx; margin-top: 28rpx; line-height: 1.7; }
+.card .section-title { margin-top: 0; }
+.habit-name { font-size: 40rpx; font-weight: 700; margin: 16rpx 0; overflow-wrap: anywhere; }
+.paragraph { margin: 24rpx 0; }
+.eyebrow { color: #247a52; font-size: 28rpx; }
+button { margin-top: 24rpx; }
+.notice { margin: 28rpx 0; padding: 24rpx; border-radius: 20rpx; background: #fffef9; }
+.error { color: #9c3934; }
+.text-button { color: #9c3934; background: transparent; font-size: 28rpx; }
+.activity { padding: 24rpx 0; border-top: 1rpx solid #deded4; }
+.relation-card { display: block; width: 100%; padding: 28rpx; text-align: left; line-height: 1.6; font-size: 32rpx; }

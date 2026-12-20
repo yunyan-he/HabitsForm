@@ -24,13 +24,24 @@
     <text class="label">计划几点提醒？</text>
     <picker mode="time" value="{{reminderTime}}" bindchange="selectTime">
       <view class="picker-row surface">
-        <view><text class="picker-value">{{reminderTime}}</text><text class="caption">创建后可开启微信提醒</text></view>
+        <view><text class="picker-value">{{reminderTime}}</text><text class="caption">按这个时间安排个人提醒</text></view>
         <text>›</text>
       </view>
     </picker>
   </view>
 
+  <view class="field">
+    <view class="option">截止前提醒<switch color="#247a52" checked="{{before}}" data-key="before" bindchange="toggle"/></view>
+    <text wx:if="{{before}}" class="help">{{maxIntervalDays === 1 ? '每天的习惯只在截止日提醒。' : '截止前一天和截止当天各提醒一次。'}}</text>
+    <view class="option">逾期后持续提醒<switch color="#247a52" checked="{{overdue}}" data-key="overdue" bindchange="toggle"/></view>
+    <text wx:if="{{overdue}}" class="help">首日 09:00 和 {{reminderTime < '12:00' ? '21:00' : reminderTime}} 各一次，之后每天 {{reminderTime}} 一次。第七天可以重新考虑间隔。</text>
+    <block wx:if="{{before || overdue}}">
+      <view class="option">创建时允许下一条微信提醒<switch color="#247a52" checked="{{subscribe}}" data-key="subscribe" bindchange="toggle"/></view>
+      <text class="help">每次允许可发一条。以后可以在习惯详情继续允许，也可以只在小程序里查看。</text>
+    </block>
+    <text class="help">创建后，可在详情邀请一位好友陪伴。</text>
+  </view>
   <view class="principle">没有连续天数，也不会因为一次中断清零。你只需要关注下一次截止日。</view>
 
-  <button class="primary-button submit" disabled="{{!canSubmit}}" bindtap="submit">创建习惯</button>
+  <button class="primary-button submit" disabled="{{!canSubmit || saving}}" bindtap="submit">创建习惯</button>
 </view>

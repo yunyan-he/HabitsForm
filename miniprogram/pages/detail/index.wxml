@@ -13,6 +13,7 @@
   <view class="actions">
     <button class="primary-button" disabled="{{completionPending}}" bindtap="completeNow">{{completionPending ? '已经记下来了' : '✓ 刚刚完成'}}</button>
     <button class="secondary-button" wx:if="{{showLaterReminder}}" bindtap="remindLater">今天稍后提醒</button>
+    <view wx:if="{{plan && showLaterReminder}}" class="caption">稍后提醒单独申请一次，不增加定时提醒次数。</view>
   </view>
 
   <view class="reminder-status-warning" wx:if="{{reminderStatusErrorCopy}}" aria-role="status">
@@ -31,12 +32,12 @@
     </view>
   </view>
 
-  <view class="reminder-confirmation deadline-confirmation" wx:if="{{deadlineReminderCopy}}">
+  <view class="reminder-confirmation deadline-confirmation" wx:if="{{!plan && deadlineReminderCopy}}">
     <text class="reminder-confirmation-title">截止提醒已开启</text>
     <text class="reminder-confirmation-time">{{deadlineReminderCopy}}</text>
   </view>
 
-  <view class="deadline-sync" wx:if="{{deadlineSyncCopy}}" aria-role="status">
+  <view class="deadline-sync" wx:if="{{deadlineSyncCopy && (!plan || habit.reminders.deadline.status === 'sync_failed')}}" aria-role="status">
     <view class="loading-ring"></view>
     <view>
       <text class="deadline-sync-title">完成已记录</text>
@@ -44,7 +45,7 @@
     </view>
   </view>
 
-  <view class="deadline-setup" wx:if="{{showDeadlineSetup}}">
+  <view class="deadline-setup" wx:if="{{!plan && showDeadlineSetup && !reminderStatusBusy && !reminderStatusErrorCopy}}">
     <view>
       <text class="deadline-setup-title">截止提醒未开启</text>
       <text class="deadline-setup-copy">开启后，微信会在下一次截止日提醒你。</text>
@@ -52,9 +53,41 @@
     <button disabled="{{reminderBusy}}" bindtap="enableDeadlineReminder">{{reminderBusy ? '正在开启…' : '开启提醒'}}</button>
   </view>
 
-  <view class="reminder-error" wx:if="{{failedReminderCopy}}">
+  <view class="reminder-error" wx:if="{{failedReminderCopy && (!plan || failedReminderKind !== 'deadline')}}">
     <text>{{failedReminderCopy}}</text>
     <button disabled="{{reminderBusy}}" bindtap="retryReminder">{{reminderBusy ? '正在处理…' : failedReminderActionCopy}}</button>
+  </view>
+
+  <view class="section-title">个人提醒</view>
+  <view wx:if="{{plan && !reminderStatusErrorCopy}}" class="surface plan">
+    <view wx:if="{{completionPending}}" class="caption">撤销时间结束后，将按这次完成重新安排。</view>
+    <view class="plan-row">截止前提醒<switch color="#247a52" checked="{{plan.before}}" disabled="{{planBusy || reminderStatusBusy}}" data-key="before" bindchange="togglePlan"/></view>
+    <view wx:if="{{plan.before}}" class="caption">{{habit.maxIntervalDays === 1 ? '截止日' : '截止前一天和当天'}} {{habit.reminderTime}} 提醒</view>
+    <view class="plan-row">逾期后持续提醒<switch color="#247a52" checked="{{plan.overdue}}" disabled="{{planBusy || reminderStatusBusy}}" data-key="overdue" bindchange="togglePlan"/></view>
+    <view wx:if="{{plan.overdue}}" class="caption">首日早上 9 点和晚些时候各一次，之后每天 {{habit.reminderTime}} 一次。</view>
+    <block wx:if="{{plan.overdue && state.overdueDays >= 7 && !plan.reviewed}}">
+      <view class="plan-note">已经逾期至少一周了。原来的间隔还合适吗？</view>
+      <button class="inline-action" bindtap="editMaxInterval">调整间隔</button>
+      <button class="inline-action" bindtap="continuePlan">按原计划继续</button>
+      <button class="inline-action" bindtap="pauseOverdue">关闭逾期提醒</button>
+    </block>
+    <view wx:if="{{plan.outcome === 'failed'}}" class="plan-note">上一次微信提醒发送失败，请检查微信通知设置。</view>
+    <view wx:if="{{plan.outcome === 'sending'}}" class="caption">上一条发送结果待确认</view>
+    <block wx:if="{{plan.before || plan.overdue}}">
+      <view class="plan-note" wx:if="{{plan.next && !completionPending}}">下一条 · {{plan.next}}</view>
+      <view class="plan-note" wx:elif="{{!plan.credits && !completionPending}}">还没有可用的微信授权</view>
+      <view wx:elif="{{!completionPending}}" class="plan-note">本轮没有待发提醒，剩余授权可用于下一轮。</view>
+      <view class="caption" wx:if="{{plan.missing && !completionPending}}">还需允许 · {{plan.missing}}</view>
+      <view class="caption">已记录可用 {{plan.credits}} 次，每次允许可发一条，以微信实际发送为准。</view>
+      <button class="secondary-button" disabled="{{planBusy || reminderStatusBusy}}" bindtap="renewPlan">再允许一条微信提醒</button>
+      <view class="plan-row">打卡时也申请下一条<switch color="#247a52" checked="{{renewOnComplete}}" bindchange="toggleRenew"/></view>
+      <view class="caption">拒绝不影响打卡。撤销打卡后，已允许的次数仍可用于后续提醒。</view>
+    </block>
+    <view wx:else class="caption">个人定时提醒已关闭，仍可单独设置稍后提醒。</view>
+  </view>
+  <view wx:elif="{{!reminderStatusBusy && !reminderStatusErrorCopy}}" class="surface plan">
+    <view class="caption">可以改为截止前和逾期后分次提醒。尚未发送的截止提醒授权会用于最近一次提醒。</view>
+    <button class="secondary-button" disabled="{{planBusy}}" bindtap="startPlan">设置分次提醒</button>
   </view>
 
   <view class="section-title">当前节奏</view>
@@ -64,6 +97,9 @@
     <view><text>最大间隔</text><button class="inline-action" disabled="{{reminderBusy}}" bindtap="editMaxInterval">{{reminderBusyAction === 'interval' ? '正在调整…' : habit.maxIntervalDays + ' 天 · 调整'}}</button></view>
     <view><text>完成次数</text><text>{{state.completionCount}} 次</text></view>
   </view>
+
+  <view class="section-title">好友陪伴</view>
+  <button class="secondary-button" disabled="{{completionPending}}" bindtap="openCompanions">邀请好友 / 管理陪伴</button>
 
   <view class="section-title" wx:if="{{habit.completionLabels.length}}">最近完成</view>
   <view class="history surface" wx:if="{{habit.completionLabels.length}}">

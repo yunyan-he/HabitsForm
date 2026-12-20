@@ -60,6 +60,57 @@ async function send(job) {
   }
 }
 
+const { slots } = require('./schedule');
+
+async function sendPersonal(id) {
+  const pending = await db.runTransaction(async (tx) => {
+    const ref = tx.collection('habits').doc(id);
+    const habit = (await ref.get()).data;
+    if (!habit?.personalActive || !(habit.personalPlan?.credits > 0)) return null;
+    const now = new Date();
+    const next = slots(habit, now)[0];
+    if (!next || next.at > +now) return null;
+    const plan = { ...habit.personalPlan, credits: habit.personalPlan.credits - 1,
+      lastAt: next.at, outcome: 'sending' };
+    await ref.update({ data: { personalPlan: plan, personalActive: plan.credits > 0 } });
+    return { ...next, habitName: habit.name, recipient: habit._openid, clientId: habit.clientId || id };
+  });
+  if (!pending) return null;
+  let outcome = 'sent';
+  try {
+    const result = await cloud.openapi.subscribeMessage.send({
+      touser: pending.recipient, templateId: config.templateId,
+      page: 'pages/detail/index?id=' + encodeURIComponent(pending.clientId),
+      miniprogramState: config.miniprogramState, lang: 'zh_CN',
+      data: buildMessageData(pending, config.fields),
+    });
+    if (result?.errCode) outcome = 'failed';
+  } catch (_) { outcome = 'failed'; }
+  // An ambiguous delivery is never retried automatically.
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('habits').doc(id);
+    const current = (await ref.get()).data?.personalPlan;
+    if (current?.lastAt === pending.at) await ref.update({ data: { personalPlan: { ...current, outcome } } });
+  });
+  return { id, outcome };
+}
+
+async function scanPersonal(results) {
+  let cursor = '';
+  while (true) {
+    const batch = await db.collection('habits').where({ personalActive: true, _id: command.gt(cursor) })
+      .orderBy('_id', 'asc').limit(50).get();
+    if (!batch.data.length) return;
+    for (const habit of batch.data) {
+      cursor = habit._id;
+      const next = slots(habit)[0];
+      if (!next || next.at > Date.now()) continue;
+      const result = await sendPersonal(cursor);
+      if (result) results.push(result);
+    }
+  }
+}
+
 exports.main = async () => {
   if (!configurationReady()) {
     console.warn('sendDueReminders skipped: template fields are not configured');
@@ -73,5 +124,6 @@ exports.main = async () => {
   }).orderBy('scheduledAt', 'asc').limit(20).get();
   const results = [];
   for (const job of due.data) results.push(await send(job));
+  await scanPersonal(results);
   return { ok: true, processed: results.length, results };
 };

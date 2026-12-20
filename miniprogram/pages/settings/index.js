@@ -20,6 +20,8 @@ Page({
     this.setData({ defaultReminderTime: event.detail.value });
   },
 
+  openCompanions() { wx.navigateTo({ url: '/pages/companions/index' }); },
+
   showReminderInfo() {
     wx.showModal({
       title: '关于微信提醒',

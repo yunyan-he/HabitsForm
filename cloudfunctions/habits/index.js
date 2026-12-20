@@ -1,7 +1,9 @@
 const cloud = require('wx-server-sdk');
 const {
-  InputError,
+  InputError, clientTime,
+  mergeCompletions,
   normalizeCreateInput,
+  normalizeHistory,
   normalizeOperationId,
   normalizeUpdateInput,
   validateAction,
@@ -46,22 +48,34 @@ async function get(event, openid) {
 
 async function create(event, openid) {
   const input = normalizeCreateInput(event.input);
+  const createdAt = clientTime(event.input.createdAt);
+  const history = normalizeHistory(event.input.completions, createdAt);
   if (input.clientId) {
     const existing = await habits
       .where({ _openid: openid, clientId: input.clientId })
       .limit(1)
       .get();
-    if (existing.data.length) return publicHabit(existing.data[0]);
+    if (existing.data.length) {
+      const current = existing.data[0];
+      // Completions recorded on this device while offline or before the
+      // habit reached the cloud are merged, so reminders use the real anchor.
+      const merged = mergeCompletions(current.completions || [], history);
+      if (!merged) return publicHabit(current);
+      await habits.where({ _id: current._id, _openid: openid }).update({
+        data: { ...merged, updatedAt: db.serverDate() },
+      });
+      return publicHabit({ ...current, ...merged });
+    }
   }
 
   const now = db.serverDate();
   const document = {
     _openid: openid,
     ...input,
-    createdAt: now,
+    createdAt,
     updatedAt: now,
-    lastCompletedAt: null,
-    completions: [],
+    lastCompletedAt: history.length ? history[history.length - 1] : null,
+    completions: history,
     recentOperationIds: [],
     archivedAt: null,
   };
@@ -75,8 +89,11 @@ async function complete(event, openid) {
   const current = await ownedHabit(id, openid);
   if ((current.recentOperationIds || []).includes(operationId)) return publicHabit(current);
 
-  const now = new Date();
-  const completions = [...(current.completions || []), now].slice(-500);
+  const now = clientTime(event.completedAt);
+  // The same completion may already have arrived through create's history merge.
+  const known = (current.completions || []).some((value) => +new Date(value) === +now);
+  const completions = (known ? [...current.completions] : [...(current.completions || []), now])
+    .sort((a, b) => +new Date(a) - +new Date(b)).slice(-500);
   const recentOperationIds = [...(current.recentOperationIds || []), operationId].slice(-20);
   await habits.where({
     _id: id,
@@ -84,7 +101,7 @@ async function complete(event, openid) {
     recentOperationIds: command.nin([operationId]),
   }).update({
     data: {
-      lastCompletedAt: now,
+      lastCompletedAt: completions[completions.length - 1],
       completions,
       recentOperationIds,
       updatedAt: db.serverDate(),

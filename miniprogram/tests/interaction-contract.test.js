@@ -35,4 +35,11 @@ describe('interaction contracts', () => {
   it('shows the current interaction-audit version', () => {
     expect(source('pages/settings/index.wxml')).toContain('v0.2.7');
   });
+
+  it('retries a failed completion sync instead of only asking for a new reminder', () => {
+    const detail = source('pages/detail/index.js');
+    expect(detail).toContain('completionSyncPending: true');
+    expect(detail).toContain('if (habit.completionSyncPending && !this.pendingCompletion)');
+    expect(detail).not.toContain('cloudHabits.create({');
+  });
 });

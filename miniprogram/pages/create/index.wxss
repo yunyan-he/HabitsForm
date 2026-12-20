@@ -11,3 +11,6 @@
 .principle { padding: 24rpx 26rpx; border-radius: 24rpx; color: #245b40; background: #dceee3; font-size: 28rpx; line-height: 1.6; }
 .submit { position: fixed; left: 32rpx; right: 32rpx; bottom: 48rpx; width: auto; }
 .submit[disabled] { color: #9ba39e; background: #dfe2de; }
+
+.create-page { padding-bottom: 200rpx; }
+.option { display:flex; align-items:center; justify-content:space-between; margin-top:30rpx; font-size:29rpx; }

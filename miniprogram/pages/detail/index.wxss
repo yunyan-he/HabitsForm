@@ -83,3 +83,9 @@
 .missing-title { font-size: 46rpx; line-height: 1.25; font-weight: 800; }
 .missing-copy { margin: 20rpx 0 44rpx; color: #68736c; font-size: 30rpx; line-height: 1.6; }
 .missing-page .primary-button { width: 100%; margin: 0; }
+
+.plan { padding: 26rpx; font-size: 29rpx; line-height: 1.6; }
+.plan-row { display: flex; justify-content: space-between; align-items: center; min-height: 80rpx; }
+.plan-note { margin: 22rpx 0 8rpx; color: #245b40; }
+.plan .secondary-button { margin: 22rpx 0 10rpx; }
+.plan .inline-action { margin: 10rpx 18rpx 10rpx 0; }

@@ -21,6 +21,9 @@ const {
 } = require('../../utils/reminder-presentation');
 const { habits: cloudHabits, operationId, reminders } = require('../../services/cloud-client');
 
+const { personalGrant } = require('../../utils/subscription');
+const { remoteHabitInput } = require('../../utils/remote-habit-input');
+
 const HOURS = Array.from({ length: 24 }, (_, index) => String(index).padStart(2, '0'));
 const MINUTES = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, '0'));
 const CONFETTI = Array.from({ length: 12 }, (_, index) => ({
@@ -44,7 +47,7 @@ function formatTimestamp(value) {
 
 Page({
   data: {
-    id: '',
+    id: '', plan: null, renewOnComplete: false, planBusy: false,
     habit: null,
     habitMissing: false,
     state: null,
@@ -114,7 +117,10 @@ Page({
   },
 
   async refreshReminderStatus() {
-    if (this.data.reminderStatusBusy) return;
+    if (this.data.reminderStatusBusy) {
+      this.refreshAgain = true;
+      return;
+    }
     const alreadyFailed = Boolean(this.data.reminderStatusErrorCopy);
     this.setData({
       reminderStatusBusy: true,
@@ -122,17 +128,21 @@ Page({
     });
     try {
       const habit = getHabit(this.data.id);
-      if (!habit) return;
-      const remoteHabit = await cloudHabits.create({
-        clientId: habit.id,
-        name: habit.name,
-        maxIntervalDays: habit.maxIntervalDays,
-        reminderTime: habit.reminderTime,
-        timezoneOffsetMinutes: new Date().getTimezoneOffset(),
-      });
+      if (!habit) {
+        this.setData({ reminderStatusBusy: false, ...reminderRefreshPresentation({ failed: false, busy: false }) });
+        return;
+      }
+      const remoteHabit = await this.remoteHabitFor(habit);
+      if (habit.completionSyncPending && !this.pendingCompletion) {
+        await this.syncCompletionReminders(habit, remoteHabit._id);
+      }
+      if (habit.pendingPlan) {
+        await reminders.plan(remoteHabit._id, habit.pendingPlan);
+        updateHabit(habit.id, { pendingPlan: null });
+      }
       const status = await reminders.status(remoteHabit._id);
       const current = getHabit(this.data.id);
-      const remoteDeadline = reminderFromJob(status.deadline, 'deadline');
+      const remoteDeadline = reminderFromJob(status.plan ? null : status.deadline, 'deadline');
       updateHabit(this.data.id, {
         reminders: {
           deadline: reconcileDeadline(current?.reminders?.deadline, remoteDeadline),
@@ -141,6 +151,7 @@ Page({
       });
       if (!this.pageUnloaded) {
         this.setData({
+          plan: status.plan || null, renewOnComplete: Boolean(current?.renewOnComplete),
           reminderStatusBusy: false,
           ...reminderRefreshPresentation({ failed: false, busy: false }),
         });
@@ -154,6 +165,11 @@ Page({
           ...reminderRefreshPresentation({ failed: true, busy: false }),
         });
       }
+    } finally {
+      if (this.refreshAgain && !this.pageUnloaded) {
+        this.refreshAgain = false;
+        this.refreshReminderStatus();
+      }
     }
   },
 
@@ -161,8 +177,59 @@ Page({
     this.refreshReminderStatus();
   },
 
+  toggleRenew(event) {
+    const renewOnComplete = event.detail.value;
+    updateHabit(this.data.id, { renewOnComplete });
+    this.setData({ renewOnComplete });
+  },
+
+  async changePlan(options = {}, requestGrant = false) {
+    if (this.data.planBusy || this.data.reminderStatusBusy || this.data.reminderStatusErrorCopy) {
+      wx.showToast({ title: '请先刷新提醒状态', icon: 'none' });
+      return;
+    }
+    this.setData({ planBusy: true });
+    try {
+      const grant = requestGrant ? await personalGrant() : null;
+      if (requestGrant && !grant) {
+        wx.showToast({ title: '本次未增加微信提醒', icon: 'none' });
+        return;
+      }
+      const habit = getHabit(this.data.id);
+      const pendingPlan = { ...options, ...grant };
+      updateHabit(habit.id, { pendingPlan });
+      const remote = await this.remoteHabitFor(habit);
+      const plan = await reminders.plan(remote._id, pendingPlan);
+      updateHabit(habit.id, { pendingPlan: null });
+      if (!this.pageUnloaded) {
+        this.setData({ plan });
+        if (requestGrant) this.refreshReminderStatus();
+      }
+    } catch (error) {
+      if (!this.pageUnloaded) {
+        this.setData({ ...reminderRefreshPresentation({ failed: true, busy: false }) });
+        this.refreshReminderStatus();
+      }
+    } finally {
+      if (!this.pageUnloaded) this.setData({ planBusy: false });
+    }
+  },
+
+  startPlan() { this.changePlan({ settings: { before: true, overdue: true } }); },
+  renewPlan() { this.changePlan({}, true); },
+  togglePlan(event) {
+    const { before, overdue } = this.data.plan;
+    this.changePlan({ settings: { before, overdue, [event.currentTarget.dataset.key]: event.detail.value } });
+  },
+  continuePlan() { this.changePlan({ review: true }); },
+  pauseOverdue() { this.changePlan({ settings: { before: this.data.plan.before, overdue: false } }); },
+
   goHome() {
     wx.switchTab({ url: '/pages/home/index' });
+  },
+
+  openCompanions() {
+    wx.navigateTo({ url: `/pages/companions/index?habit=${encodeURIComponent(this.data.id)}` });
   },
 
   completeNow() {
@@ -170,6 +237,8 @@ Page({
     const habit = getHabit(this.data.id);
     if (!habit) return;
 
+    const plan = this.data.plan;
+    if (this.data.renewOnComplete && (plan?.before || plan?.overdue)) this.renewPlan();
     const transition = {
       ...createCompletionTransition(habit),
       operationId: operationId(),
@@ -201,7 +270,9 @@ Page({
     if (!this.data.completionPending || !this.pendingCompletion) return;
     clearTimeout(this.celebrationTimer);
     clearTimeout(this.undoTimer);
-    updateHabit(this.data.id, undoCompletionTransition(this.pendingCompletion));
+    const restored = undoCompletionTransition(this.pendingCompletion);
+    updateHabit(this.data.id, (current) => ({ ...restored,
+      pendingPlan: current.pendingPlan || null, renewOnComplete: current.renewOnComplete }));
     this.pendingCompletion = null;
     this.setData({
       completionPending: false,
@@ -227,37 +298,18 @@ Page({
   },
 
   async commitCompletion(transition) {
+    // Marked before any network call, so a failure or a closed app is retried
+    // on the next visit instead of leaving the cloud on the old deadline.
+    updateHabit(this.data.id, (currentHabit) => ({ ...currentHabit, completionSyncPending: true }));
     try {
       const habit = transition.after;
-      const state = getHabitState(habit);
       const timezoneOffsetMinutes = new Date().getTimezoneOffset();
-      const remoteHabit = await cloudHabits.create({
-        clientId: habit.id,
-        name: habit.name,
-        maxIntervalDays: habit.maxIntervalDays,
-        reminderTime: habit.reminderTime,
-        timezoneOffsetMinutes,
-      });
-      await cloudHabits.complete(remoteHabit._id, transition.operationId);
-      const result = await reminders.complete(buildReminderInput({
-        habit,
-        remoteHabitId: remoteHabit._id,
-        dueDate: state.dueDate,
-        kind: 'deadline',
-        timezoneOffsetMinutes,
-      }));
-
-      if (result.deadline) {
-        updateHabit(this.data.id, (currentHabit) => withReminder(currentHabit, 'deadline', {
-          ...currentHabit.reminders.deadline,
-          ...result.deadline,
-          type: 'deadline',
-          label: `${result.deadline.localDate} · ${result.deadline.localTime}`,
-        }));
-        if (!this.pageUnloaded) this.loadHabit();
-      } else {
-        updateHabit(this.data.id, (currentHabit) => withReminder(currentHabit, 'deadline', null));
-        if (!this.pageUnloaded) this.loadHabit();
+      const remoteHabit = await this.remoteHabitFor(habit);
+      await cloudHabits.complete(remoteHabit._id, transition.operationId, habit.lastCompletedAt);
+      await this.syncCompletionReminders(habit, remoteHabit._id, timezoneOffsetMinutes);
+      if (!this.pageUnloaded) {
+        this.loadHabit();
+        this.refreshReminderStatus();
       }
     } catch (error) {
       console.error('commit completion failed', { code: error.code, message: error.message });
@@ -270,7 +322,7 @@ Page({
         )),
       ));
       if (!this.pageUnloaded) this.loadHabit();
-      wx.showToast({ title: '完成已记录，提醒同步失败', icon: 'none' });
+      wx.showToast({ title: '完成已记录，稍后自动同步', icon: 'none' });
     }
   },
 
@@ -331,13 +383,30 @@ Page({
   },
 
   async remoteHabitFor(habit) {
-    return cloudHabits.create({
-      clientId: habit.id,
-      name: habit.name,
-      maxIntervalDays: habit.maxIntervalDays,
-      reminderTime: habit.reminderTime,
-      timezoneOffsetMinutes: new Date().getTimezoneOffset(),
-    });
+    const pendingAt = this.pendingCompletion?.after?.lastCompletedAt || null;
+    return cloudHabits.create(remoteHabitInput(habit, { excludeCompletedAt: pendingAt }));
+  },
+
+  // Moves the cloud deadline job to the cycle that follows the latest local
+  // completion, then clears the retry marker.
+  async syncCompletionReminders(habit, remoteHabitId, timezoneOffsetMinutes = new Date().getTimezoneOffset()) {
+    const state = getHabitState(habit);
+    const result = await reminders.complete(buildReminderInput({
+      habit,
+      remoteHabitId,
+      dueDate: state.dueDate,
+      kind: 'deadline',
+      timezoneOffsetMinutes,
+    }));
+    updateHabit(this.data.id, (currentHabit) => ({
+      ...withReminder(currentHabit, 'deadline', result.deadline ? {
+        ...currentHabit.reminders.deadline,
+        ...result.deadline,
+        type: 'deadline',
+        label: `${result.deadline.localDate} · ${result.deadline.localTime}`,
+      } : null),
+      completionSyncPending: false,
+    }));
   },
 
   async rescheduleLaterReminder(option) {
@@ -385,8 +454,11 @@ Page({
   },
 
   retryReminder() {
-    const deadline = getHabit(this.data.id)?.reminders?.deadline;
-    if (deadline?.status === 'reschedule_failed') {
+    const habit = getHabit(this.data.id);
+    const deadline = habit?.reminders?.deadline;
+    if (habit?.completionSyncPending) {
+      this.refreshReminderStatus();
+    } else if (deadline?.status === 'reschedule_failed') {
       this.retryDeadlineReschedule();
     } else if (this.data.failedReminderKind === 'deadline') {
       this.offerReminderPermission('下一次截止提醒', 'deadline');
@@ -491,6 +563,7 @@ Page({
         }
       }
       this.loadHabit();
+      this.refreshReminderStatus();
       wx.showToast({ title: '最大间隔已更新' });
     } catch (error) {
       wx.showToast({ title: error.message || '更新失败', icon: 'none' });
@@ -525,13 +598,7 @@ Page({
         try {
           const habit = getHabit(this.data.id);
           const state = getHabitState(habit);
-          const remoteHabit = await cloudHabits.create({
-            clientId: habit.id,
-            name: habit.name,
-            maxIntervalDays: habit.maxIntervalDays,
-            reminderTime: habit.reminderTime,
-            timezoneOffsetMinutes: new Date().getTimezoneOffset(),
-          });
+          const remoteHabit = await this.remoteHabitFor(habit);
           const reminderJob = await reminders.create(buildReminderInput({
             habit,
             remoteHabitId: remoteHabit._id,

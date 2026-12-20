@@ -28,15 +28,16 @@ const habits = {
   get: (id) => call('habits', { action: 'get', id }),
   create: (input) => call('habits', { action: 'create', input }),
   update: (id, input) => call('habits', { action: 'update', id, input }),
-  complete: (id, idempotencyKey = operationId()) => call('habits', {
+  complete: (id, idempotencyKey = operationId(), completedAt) => call('habits', {
     action: 'complete',
     id,
-    operationId: idempotencyKey,
+    operationId: idempotencyKey, completedAt,
   }),
   remove: (id) => call('habits', { action: 'delete', id }),
 };
 
 const reminders = {
+  plan: (habitId, options) => call('reminders', { action: 'plan', habitId, ...options }),
   create: (input) => call('reminders', { action: 'create', input }),
   cancel: (habitId, kind) => call('reminders', { action: 'cancel', habitId, kind }),
   complete: (input) => call('reminders', { action: 'complete', input }),

@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="title">好友陪伴</view>
+  <view class="caption">有人看见你的努力，也给中断留一点余地。</view>
+  <view wx:if="{{loading}}" class="notice" aria-role="status">正在读取最新状态…</view>
+  <view wx:if="{{error}}" class="notice error" aria-role="alert">{{error}}<button class="secondary-button" bindtap="refresh" disabled="{{busy}}">重新加载</button></view>
+  <view wx:if="{{mode === 'invitation' && invitation}}" class="surface card">
+    <view class="section-title">好友邀请你陪伴</view><view class="habit-name">{{invitation.name}}</view>
+    <view>约定节奏：每 {{invitation.maxIntervalDays}} 天至少一次</view>
+    <view class="caption paragraph">接受后可查看这项习惯最近完成和截止时间。可随时结束陪伴。截止日中午、首次逾期和每次完成都会记入动态。微信推送需要可用模板和本人授权。</view>
+    <view wx:if="{{!invitation.self && !invitation.templates.before && !invitation.templates.overdue && !invitation.templates.completed}}" class="caption paragraph">试用版暂时只能在陪伴页查看动态。</view>
+    <view wx:if="{{!invitation.self && (invitation.templates.before || invitation.templates.overdue || invitation.templates.completed)}}" class="caption paragraph">
+      <switch color="#247a52" checked="{{renew}}" bindchange="toggleRenew"/> 接受、提醒或鼓励时，也申请下一次微信通知。拒绝不影响陪伴。
+    </view>
+    <button class="primary-button" wx:if="{{!invitation.self}}" disabled="{{busy}}" bindtap="acceptInvitation">{{busy ? '正在接受…' : '愿意陪伴'}}</button>
+    <view wx:else class="caption">这是你自己的邀请，请将分享卡片发给好友。</view>
+    <button class="secondary-button" bindtap="declineInvitation">暂不接受，返回首页</button>
+  </view>
+  <view wx:if="{{mode === 'owner' && !loading && habit}}" class="surface card">
+    <view class="habit-name">{{habit.name}}</view>
+    <view class="caption paragraph">仅分享此习惯的状态，一次邀请一位好友。邀请48小时有效。卡片可能被转发，请只发送给你信任的人；首位接受者成为陪伴人。</view>
+    <button wx:if="{{!relation || relation.status !== 'active'}}" disabled="{{busy || !!error}}" class="primary-button" bindtap="createInvitation">生成好友邀请</button>
+    <button wx:if="{{shareToken}}" class="secondary-button" open-type="share">发送邀请给微信好友</button>
+  </view>
+  <view wx:if="{{relation}}" class="surface card">
+    <view class="eyebrow">{{relation.role === 'owner' ? '我的陪伴设置' : '我陪伴的习惯'}} · {{relation.statusLabel}}</view>
+    <block wx:if="{{relation.habit}}">
+      <view class="habit-name">{{relation.habit.name}}</view><view>{{relation.habit.status}}</view>
+      <view class="paragraph">最近完成：{{relation.lastCompletedLabel}}</view>
+      <view>下一截止：{{relation.habit.dueDate}} 当天结束</view>
+      <view class="caption paragraph">截止按习惯创建者设置的时区计算。最后同步：{{relation.updatedLabel}}；未同步的本机记录不会立即显示。</view>
+    </block>
+    <block wx:if="{{relation.status === 'active' && relation.habit}}">
+      <button wx:if="{{relation.role === 'companion'}}" disabled="{{busy}}" class="primary-button" bindtap="nudge">轻轻提醒一下 · 每24小时一次</button>
+      <button wx:if="{{relation.role === 'companion' && relation.canEncourage}}" disabled="{{busy}}" class="secondary-button" bindtap="encourage">为这次完成加油 · 仅在陪伴页展示</button>
+      <view wx:if="{{relation.role === 'companion' && (relation.templates.before || relation.templates.overdue || relation.templates.completed)}}" class="caption paragraph">
+        <switch color="#247a52" checked="{{renew}}" bindchange="toggleRenew"/> 提醒或鼓励时，也申请下一次通知
+      </view>
+      <view wx:for="{{relation.subscriptions}}" wx:key="kind" class="caption">{{item.label}} · {{item.configured ? '已记录可用 ' + item.count + ' 次' : '暂时仅在陪伴页展示'}}</view>
+      <button wx:if="{{relation.role === 'owner' ? relation.templates.nudge : (relation.templates.before || relation.templates.overdue || relation.templates.completed)}}" disabled="{{busy}}" class="secondary-button" bindtap="subscribe">{{relation.role === 'owner' ? '允许下一条好友提醒' : '订阅接下来的陪伴通知'}}</button>
+      <view class="caption paragraph">同一微信模板的次数由各项陪伴共用，每次允许可发一条。没有授权也能看动态。逾期当晚先记录，次日早上 9 点仍未完成才尝试通知，以习惯创建者的时间为准。</view>
+    </block>
+    <button wx:if="{{relation.status !== 'ended'}}" disabled="{{busy}}" class="text-button" bindtap="endRelationship">{{relation.status === 'invited' ? '撤销邀请' : '结束这项陪伴'}}</button>
+    <view wx:else class="caption paragraph">共享和通知已停止。</view>
+    <view wx:if="{{relation.activity.length}}" class="section-title">最近动态</view>
+    <view wx:for="{{relation.activity}}" wx:key="id" class="activity"><view>{{item.label}} · {{item.timeLabel}}</view><view class="caption">{{item.statusLabel}}</view></view>
+  </view>
+  <block wx:if="{{mode === 'list' && !loading}}">
+    <view wx:if="{{!relations.length && !error}}" class="surface card caption">暂时还没有陪伴。打开自己的习惯详情即可邀请好友，也可以接受好友发来的邀请。</view>
+    <button wx:for="{{relations}}" wx:key="id" data-id="{{item.id}}" bindtap="openRelation" class="surface relation-card"><view>{{item.habit ? item.habit.name : '已结束的陪伴'}}</view><view class="caption">{{item.role === 'owner' ? '我的习惯' : '我陪伴的习惯'}} · {{item.statusLabel}}</view></button>
+  </block>
+</view>

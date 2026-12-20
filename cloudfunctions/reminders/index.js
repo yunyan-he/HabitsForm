@@ -4,7 +4,9 @@ const { InputError, normalizeReminderInput, validateId, validateKind } = require
 const { pendingJobFilter, summarizeJobs } = require('./policy');
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
+const { summary } = require('./schedule');
+const crypto = require('crypto');
+const db = cloud.database({ throwOnNotFound: false });
 const habits = db.collection('habits');
 const jobs = db.collection('reminder_jobs');
 
@@ -26,6 +28,7 @@ async function create(event, openid) {
   }
   const input = normalizeReminderInput(event.input);
   const habit = await assertOwnedHabit(input.habitId, openid);
+  if (habit.personalPlan && input.kind === 'deadline') throw new InputError('请在个人提醒中调整');
   await jobs.where(pendingJobFilter(openid, input.habitId, input.kind)).update({
     data: { status: 'cancelled', cancelledAt: db.serverDate() },
   });
@@ -117,6 +120,49 @@ async function complete(event, openid) {
   };
 }
 
+async function plan(event, openid) {
+  const habitId = validateId(event.habitId);
+  const nonce = event.nonce ? validateId(event.nonce) : null;
+  if (nonce && (!config.templateId || event.templateId !== config.templateId)) throw new InputError('请重新允许提醒');
+  const settings = event.settings;
+  if (settings && (typeof settings.before !== 'boolean' || typeof settings.overdue !== 'boolean')) {
+    throw new InputError('提醒设置无效');
+  }
+  const legacy = await jobs.where(pendingJobFilter(openid, habitId, 'deadline')).limit(1).get();
+  return db.runTransaction(async (tx) => {
+    const ref = tx.collection('habits').doc(habitId);
+    const habit = (await ref.get()).data;
+    if (!habit || habit._openid !== openid || habit.archivedAt) throw new InputError('习惯不存在');
+    const now = Date.now();
+    const p = { before: true, overdue: true, credits: 0, since: now, ...habit.personalPlan };
+    if (settings) {
+      if (settings.before !== p.before || settings.overdue !== p.overdue) p.since = now;
+      p.before = settings.before;
+      p.overdue = settings.overdue;
+    }
+    if (event.review) p.reviewed = String(+new Date(habit.lastCompletedAt || habit.createdAt)) + '/' + habit.maxIntervalDays;
+    if (legacy.data.length) {
+      const old = tx.collection('reminder_jobs').doc(legacy.data[0]._id);
+      const job = (await old.get()).data;
+      if (job?.status === 'pending') {
+        if (job.authorizationState === 'accepted' && job.templateId === config.templateId) p.credits++;
+        await old.update({ data: { status: 'migrated' } });
+      }
+    }
+    if (nonce) {
+      const key = crypto.createHash('sha256').update(openid + ':' + nonce).digest('hex');
+      const receipt = tx.collection('reminder_jobs').doc(key);
+      if (!(await receipt.get()).data) {
+        if (!p.credits) p.since = now;
+        p.credits++;
+        await receipt.set({ data: { status: 'grant', createdAt: new Date() } });
+      }
+    }
+    await ref.update({ data: { personalPlan: p, personalActive: (p.before || p.overdue) && p.credits > 0 } });
+    return summary({ ...habit, personalPlan: p });
+  });
+}
+
 async function status(event, openid) {
   const habitId = validateId(event.habitId, '习惯标识');
   const result = await jobs
@@ -124,7 +170,8 @@ async function status(event, openid) {
     .orderBy('createdAt', 'desc')
     .limit(20)
     .get();
-  return summarizeJobs(result.data);
+  const habit = await assertOwnedHabit(habitId, openid);
+  return { ...summarizeJobs(result.data), plan: summary(habit) };
 }
 
 exports.main = async (event = {}) => {
@@ -136,6 +183,7 @@ exports.main = async (event = {}) => {
     else if (event.action === 'cancel') data = await cancel(event, openid);
     else if (event.action === 'reschedule') data = await reschedule(event, openid);
     else if (event.action === 'complete') data = await complete(event, openid);
+    else if (event.action === 'plan') data = await plan(event, openid);
     else if (event.action === 'status') data = await status(event, openid);
     else throw new InputError('操作无效');
     return { ok: true, data };

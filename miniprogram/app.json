@@ -3,7 +3,8 @@
     "pages/home/index",
     "pages/create/index",
     "pages/detail/index",
-    "pages/settings/index"
+    "pages/settings/index",
+    "pages/companions/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f4f2ea",
